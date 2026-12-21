@@ -3,8 +3,9 @@ import { useNavigate } from 'react-router-dom'
 import { api } from '../lib/api'
 import { useApp } from '../lib/store'
 import { Avatar } from '../components/ui'
+import Icon from '../components/Icon'
 
-const KINDS = { casal: '💑 Casal', amigos: '🍿 Amigos', familia: '🏠 Família' }
+const KINDS = { casal: 'Casal', amigos: 'Amigos', familia: 'Família' }
 const COLORS = ['#e50914', '#f5c518', '#46d369', '#0071eb', '#b14aed', '#ff7a00', '#ff4f9a', '#14b8a6']
 
 // "Quem está assistindo?" — escolher, criar ou entrar em grupos + editar perfil
@@ -54,11 +55,11 @@ export default function Profiles() {
           </button>
         ))}
         <button className="profile-tile add" onClick={() => setMode('criar')}>
-          <div className="plus">+</div>
+          <div className="plus"><Icon name="plus" size={40} /></div>
           <strong>Novo grupo</strong>
         </button>
         <button className="profile-tile add" onClick={() => setMode('entrar')}>
-          <div className="plus">⌘</div>
+          <div className="plus"><Icon name="link" size={36} /></div>
           <strong>Tenho um código</strong>
         </button>
       </div>

@@ -4,6 +4,7 @@ import { api, ensureTitle } from '../lib/api'
 import { useApp, useAsync } from '../lib/store'
 import { groupInsights, topGenres } from '../lib/stats'
 import { Grid, Poster, Spinner } from '../components/ui'
+import Icon from '../components/Icon'
 
 export default function Suggest() {
   const { group, members, memberIds, notify } = useApp()
@@ -109,7 +110,7 @@ export default function Suggest() {
                   <div className="chips wrap">
                     {[...new Map(entries.data.filter((e) => e.score >= 8).map((e) => [`${e.media_type}${e.tmdb_id}`, e])).values()].slice(0, 12).map((e) => (
                       <button key={`${e.media_type}${e.tmdb_id}`} className="chip" onClick={() => setSeed({ ...e.titles, media_type: e.media_type, tmdb_id: e.tmdb_id })}>
-                        {e.titles?.title} ★{e.score}
+                        {e.titles?.title} · {e.score}
                       </button>
                     ))}
                   </div>
@@ -149,7 +150,7 @@ export default function Suggest() {
             <p className="muted">A lista do grupo está vazia.</p>
           ) : (
             <>
-              <button className="btn red" onClick={() => setRoulette(watchlist.data[Math.floor(Math.random() * watchlist.data.length)])}>🎲 Sortear</button>
+              <button className="btn red" onClick={() => setRoulette(watchlist.data[Math.floor(Math.random() * watchlist.data.length)])}><Icon name="shuffle" size={20} /> Sortear</button>
               {roulette && <div className="roulette-pick"><Poster item={roulette} /><h2>{roulette.titles?.title}</h2></div>}
             </>
           )}

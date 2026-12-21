@@ -5,6 +5,7 @@ import { img } from '../lib/tmdb'
 import { useApp, useAsync } from '../lib/store'
 import { STATUS, STATUS_ORDER, fmtMinutes, listSummary } from '../lib/stats'
 import { Avatar, Score, Spinner, StatusPill } from '../components/ui'
+import Icon from '../components/Icon'
 
 // Lista estilo MyAnimeList: por pessoa, por status, com notas e progresso
 export default function MyList() {
@@ -38,7 +39,7 @@ export default function MyList() {
       )}
       <div className="row-between">
         <h1 className="section-title">{who === user.id ? 'Minha lista' : `Lista de ${memberById[who].username}`}</h1>
-        <Link to="/importar" className="btn small gray">⇪ Importar lista</Link>
+        <Link to="/importar" className="btn small gray"><Icon name="upload" size={18} /> Importar lista</Link>
       </div>
 
       <div className="summary">
@@ -79,12 +80,12 @@ export default function MyList() {
                 <Link to={`/t/${e.media_type}/${e.tmdb_id}`} className="list-item">
                   {t.poster_path ? <img src={img(t.poster_path, 'w154')} alt="" /> : <div className="noimg sm" />}
                   <div className="list-info">
-                    <strong>{t.title}{e.favorite && <span className="fav"> ♥</span>}</strong>
+                    <strong>{t.title}{e.favorite && <Icon name="heart" size={15} className="fav inline" />}</strong>
                     <div className="muted small">{e.media_type === 'movie' ? 'Filme' : 'Série'} · {t.year} · {(t.genres || []).slice(0, 2).join(', ')}</div>
                     <div className="list-meta">
                       <StatusPill s={e.status} />
                       {e.media_type === 'tv' && <span className="small">{e.episodes_watched}/{t.episodes || '?'} ep.</span>}
-                      {e.times_watched > 1 && <span className="small rewatch">🔁 {e.times_watched}x</span>}
+                      {e.times_watched > 1 && <span className="small rewatch"><Icon name="repeat" size={14} /> {e.times_watched}x</span>}
                       {who !== user.id && mineE?.score && <span className="small muted">sua nota: {mineE.score}</span>}
                     </div>
                     {e.review && <p className="list-review">“{e.review}”</p>}

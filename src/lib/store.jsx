@@ -50,7 +50,7 @@ export function AppProvider({ children }) {
       .then(async (g) => {
         await refresh()
         selectGroup(g.id)
-        notify(`Você entrou em “${g.name}” 🎉`)
+        notify(`Você entrou em “${g.name}”`)
       })
       .catch((e) => notify(e.message))
   }, [user, profile, invite]) // eslint-disable-line react-hooks/exhaustive-deps

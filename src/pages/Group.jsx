@@ -4,6 +4,7 @@ import { useApp, useAsync } from '../lib/store'
 import { fmtMinutes, groupInsights, monthly, timeStats, topGenres } from '../lib/stats'
 import { Avatar, Poster, Row, Score, Spinner } from '../components/ui'
 import { KINDS } from './Profiles'
+import Icon from '../components/Icon'
 
 export default function Group() {
   const { user, group, groups, members, memberIds, memberById, notify, refresh, selectGroup } = useApp()
@@ -29,7 +30,7 @@ export default function Group() {
 
   async function share() {
     const link = `${location.origin}/entrar/${group.invite_code}`
-    const text = `Entra no nosso grupo "${group.name}" no CineJuntos! 🍿\n${link}`
+    const text = `Entra no nosso grupo "${group.name}" no CineJuntos!\n${link}`
     if (navigator.share) navigator.share({ title: 'CineJuntos', text }).catch(() => {})
     else {
       await navigator.clipboard?.writeText(text)
@@ -48,7 +49,7 @@ export default function Group() {
       {groups.length > 1 && (
         <div className="chips scroll">
           {groups.map((g) => (
-            <button key={g.id} className={`chip ${g.id === group.id ? 'on' : ''}`} onClick={() => selectGroup(g.id)}>{KINDS[g.kind]?.split(' ')[0]} {g.name}</button>
+            <button key={g.id} className={`chip ${g.id === group.id ? 'on' : ''}`} onClick={() => selectGroup(g.id)}>{g.name}</button>
           ))}
           <Link to="/perfis" className="chip">+ Grupo</Link>
         </div>
@@ -61,7 +62,7 @@ export default function Group() {
         <button className="invite" onClick={share}>
           <span className="muted small">Código de convite</span>
           <strong>{group.invite_code}</strong>
-          <span className="small">Enviar link ↗</span>
+          <span className="small invite-cta"><Icon name="link" size={16} /> Enviar link</span>
         </button>
       </div>
       <div className="member-row">
@@ -127,7 +128,7 @@ export default function Group() {
           <span className="eyebrow">Compatibilidade</span>
           {ins.compat.map((c) => (
             <div key={c.a + c.b} className="compat">
-              <Avatar p={memberById[c.a]} size={34} /><span className="heart">{c.value >= 70 ? '❤️' : c.value >= 40 ? '🧡' : '🤍'}</span><Avatar p={memberById[c.b]} size={34} />
+              <Avatar p={memberById[c.a]} size={34} /><span className="heart" style={{ color: c.value >= 70 ? '#e50914' : c.value >= 40 ? '#ff7a00' : '#777' }}><Icon name="heart" size={20} /></span><Avatar p={memberById[c.b]} size={34} />
               <div><strong>{c.value}%</strong> <span className="muted small">de gosto em comum · {c.shared} títulos vistos pelos dois</span></div>
             </div>
           ))}
@@ -165,15 +166,15 @@ export default function Group() {
           render={(it) => <Poster key={it.key} item={it} badge={<span className="badge"><Score value={it.avg} /></span>} />} />
       )}
       {ins.rewatched.length > 0 && (
-        <Row title="Mais revistos 🔁" items={ins.rewatched}
+        <Row title="Mais revistos" items={ins.rewatched}
           render={(it) => <Poster key={it.key} item={it} badge={<span className="badge">{it.times}x</span>} />} />
       )}
       {ins.seenByAll.length > 0 && <Row title={members.length > 2 ? 'Todo mundo já viu' : 'Vocês dois já viram'} items={ins.seenByAll} render={(it) => <Poster key={it.key} item={it} />} />}
-      {ins.wantByAll.length > 0 && <Row title="Todo mundo quer ver 👀" items={ins.wantByAll} render={(it) => <Poster key={it.key} item={it} />} />}
+      {ins.wantByAll.length > 0 && <Row title="Todo mundo quer ver" items={ins.wantByAll} render={(it) => <Poster key={it.key} item={it} />} />}
 
       {ins.disagreements.length > 0 && (
         <section className="card">
-          <span className="eyebrow">Maiores tretas 🔥</span>
+          <span className="eyebrow">Onde vocês mais discordam</span>
           {ins.disagreements.map((d) => (
             <Link key={d.key} to={`/t/${d.media_type}/${d.tmdb_id}`} className="treta">
               <strong>{d.titles?.title}</strong>
@@ -198,7 +199,7 @@ export default function Group() {
       </section>
 
       <div className="center pad">
-        <Link to="/importar" className="btn gray small">⇪ Importar lista de filmes</Link>{' '}
+        <Link to="/importar" className="btn gray small"><Icon name="upload" size={18} /> Importar lista de filmes</Link>{' '}
         <button className="btn ghost small" onClick={leave}>Sair do grupo</button>
       </div>
     </div>

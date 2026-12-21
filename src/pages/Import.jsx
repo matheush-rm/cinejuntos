@@ -183,7 +183,7 @@ export default function Import() {
 
       {step === 'done' && (
         <div className="card center">
-          <h2>Pronto! 🍿</h2>
+          <h2>Lista importada</h2>
           <p>{progress - errors.length} títulos salvos na lista de {who.length === 1 ? 'uma pessoa' : `${who.length} pessoas`}.</p>
           {errors.length > 0 && <details><summary className="err">{errors.length} deram erro</summary><ul className="small">{errors.map((e) => <li key={e}>{e}</li>)}</ul></details>}
           <p className="muted small">Agora deem as notas de cada um na página do filme. O tempo juntos começa a contar a partir das próximas sessões registradas.</p>

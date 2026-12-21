@@ -4,6 +4,7 @@ import { api } from '../lib/api'
 import { useApp, useAsync } from '../lib/store'
 import { fmtMinutes, timeStats } from '../lib/stats'
 import { Avatar, Row } from '../components/ui'
+import Icon from '../components/Icon'
 
 export default function Home() {
   const { user, group, members, memberIds } = useApp()
@@ -38,8 +39,8 @@ export default function Home() {
             <h1>{hero.title}</h1>
             {hero.overview && <p className="hero-text">{hero.overview}</p>}
             <div className="hero-actions">
-              <Link className="btn white" to={`/t/${hero.media_type}/${hero.tmdb_id}`}>▶ Ver detalhes</Link>
-              <Link className="btn gray" to="/sugestoes">Sugestões</Link>
+              <Link className="btn white" to={`/t/${hero.media_type}/${hero.tmdb_id}`}><Icon name="play" size={26} /> Assistir</Link>
+              <Link className="btn gray" to={`/t/${hero.media_type}/${hero.tmdb_id}`}><Icon name="info" size={26} /> Mais informações</Link>
             </div>
           </div>
         </section>
@@ -52,7 +53,7 @@ export default function Home() {
           <div className="avatars">{members.slice(0, 4).map((m) => <Avatar key={m.id} p={m} size={34} />)}</div>
           <div>
             <strong>{fmtMinutes(t.groupTogether)}</strong> assistindo juntos
-            <div className="muted small">Você sozinho(a): {fmtMinutes(t.per[user.id]?.solo)} · ver estatísticas →</div>
+            <div className="muted small">Você sozinho(a): {fmtMinutes(t.per[user.id]?.solo)} · ver estatísticas</div>
           </div>
         </Link>
       )}

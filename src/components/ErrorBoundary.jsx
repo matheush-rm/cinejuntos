@@ -18,11 +18,11 @@ export default class ErrorBoundary extends Component {
     if (!this.state.error) return this.props.children
     return (
       <div className="page center crash">
-        <h1>Ops, essa tela quebrou 😵</h1>
+        <h1>Algo deu errado nesta tela</h1>
         <p className="muted">O erro já foi registrado para correção.</p>
         <pre>{String(this.state.error?.message || this.state.error)}</pre>
         <div className="hero-actions">
-          <button className="btn white" onClick={() => history.back()}>← Voltar</button>
+          <button className="btn white" onClick={() => history.back()}>Voltar</button>
           <button className="btn gray" onClick={() => location.reload()}>Recarregar</button>
         </div>
       </div>

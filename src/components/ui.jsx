@@ -3,6 +3,7 @@ import { Link, NavLink } from 'react-router-dom'
 import { img } from '../lib/tmdb'
 import { STATUS } from '../lib/stats'
 import { useApp } from '../lib/store'
+import Icon from './Icon'
 
 export function Avatar({ p, size = 32, ring }) {
   if (!p) return null
@@ -19,11 +20,15 @@ export function Avatar({ p, size = 32, ring }) {
 
 export function Poster({ item, badge, children, wide }) {
   const t = item.titles || item
-  const src = wide ? img(t.backdrop_path || t.poster_path, 'w500') : img(t.poster_path)
+  const portrait = img(t.poster_path)
+  const land = img(t.backdrop_path || t.poster_path, 'w500')
+  // Celular: capa em pé. Computador: imagem deitada com o nome por cima (como na Netflix).
   return (
-    <Link to={`/t/${item.media_type}/${item.tmdb_id}`} className={`poster ${wide ? 'wide' : ''}`}>
-      {src ? <img src={src} alt={t.title} loading="lazy" /> : <div className="noimg">{t.title}</div>}
-      {wide && <span className="poster-name">{t.title}</span>}
+    <Link to={`/t/${item.media_type}/${item.tmdb_id}`} className={`poster ${wide ? 'wide' : ''}`} title={t.title}>
+      {portrait && !wide && <img className="portrait" src={portrait} alt={t.title} loading="lazy" />}
+      {land && <img className="land" src={land} alt={t.title} loading="lazy" />}
+      {!portrait && !land && <div className="noimg">{t.title}</div>}
+      <span className="poster-name">{t.title}</span>
       {badge}
       {children}
     </Link>
@@ -67,7 +72,7 @@ export const StatusPill = ({ s }) => (
 
 export function Score({ value, size = 'md' }) {
   if (!value) return <span className="muted">–</span>
-  return <span className={`score ${size}`}>★ {Number(value).toFixed(value % 1 ? 1 : 0)}</span>
+  return <span className={`score ${size}`}><Icon name="star" size={size === 'lg' ? 18 : 14} />{Number(value).toFixed(value % 1 ? 1 : 0)}</span>
 }
 
 export function Spinner() {
@@ -89,7 +94,7 @@ export function Modal({ title, onClose, children }) {
       <div className="modal" onClick={(e) => e.stopPropagation()} role="dialog" aria-label={title}>
         <div className="modal-head">
           <h3>{title}</h3>
-          <button className="icon-btn" onClick={onClose} aria-label="Fechar">✕</button>
+          <button className="icon-btn" onClick={onClose} aria-label="Fechar"><Icon name="close" /></button>
         </div>
         {children}
       </div>
