@@ -2,6 +2,14 @@
 
 Lista de filmes e séries para casais e grupos de amigos, estilo MyAnimeList com visual inspirado na Netflix. Mobile first, funciona como app instalável no celular (PWA).
 
+<p align="center">
+  <img src="docs/inicio.png" width="200" alt="Início">
+  <img src="docs/avaliacao.png" width="200" alt="Nota e avaliação">
+  <img src="docs/lista.png" width="200" alt="Lista">
+</p>
+
+<sub>Capturas do modo demo, com pôsteres de teste.</sub>
+
 **O que tem**
 
 - Login com email e senha
