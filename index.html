@@ -7,6 +7,20 @@
     <meta name="theme-color" content="#141414" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <script>
+      // Aplica o tema antes da primeira pintura (a lógica completa fica em src/lib/theme.js)
+      (function () {
+        var t = null
+        try { t = localStorage.getItem('cj-theme') } catch (e) { /* sem armazenamento */ }
+        if (t !== 'light' && t !== 'dark') t = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'
+        document.documentElement.dataset.theme = t
+        if (t === 'light') {
+          document.querySelector('meta[name="theme-color"]').content = '#ffffff'
+          // iPhone (app instalado): relógio e bateria em preto
+          document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]').content = 'default'
+        }
+      })()
+    </script>
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="apple-touch-icon" href="/icon.svg" />
     <meta name="description" content="A lista de filmes e séries do casal e dos amigos." />
