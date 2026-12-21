@@ -453,9 +453,9 @@ input:focus-visible, textarea:focus-visible, select:focus-visible { outline: non
 .preset-avatars { display: flex; } .preset-avatars .avatar + .avatar { margin-left: -10px; box-shadow: 0 0 0 2px var(--surface); }
 .preset-text { flex: 1; min-width: 0; display: grid; gap: 2px; }
 @media (max-width: 520px) { .preset { flex-wrap: wrap; } .preset .btn { width: 100%; } }
-.tabs.flush { margin: 22px 0 0; }
+.import-tabs > button { padding: 10px 12px; font-size: 14px; }
 .tab-count { display: inline-block; min-width: 22px; padding: 0 6px; margin-left: 4px; border-radius: 10px; background: var(--track); color: var(--text5); font-size: 12px; line-height: 18px; text-align: center; }
-.tabs button.on .tab-count { background: var(--red); color: #fff; }
+.import-tabs button.on .tab-count { background: var(--red); color: #fff; }
 .import-editor { padding-top: 16px; }
 .import-editor textarea { background: var(--field3); border: 1px solid var(--field3-line); border-radius: 4px; font-size: 15px; line-height: 1.7; padding: 14px 16px; min-height: 280px; }
 .import-editor textarea:focus { border-color: var(--field3-focus); background: var(--field3-bg); }
@@ -494,7 +494,6 @@ input:focus-visible, textarea:focus-visible, select:focus-visible { outline: non
 .toggle > button.on { color: var(--text); }
 
 .tabs { gap: 28px; margin: 32px var(--gut) 0; box-shadow: inset 0 1px 0 var(--line); overflow-x: auto; scrollbar-width: none; }
-.tabs.flush { margin: 22px 0 0; }
 .tabs::-webkit-scrollbar { display: none; }
 .tabs::before { height: 4px !important; top: 0; background: var(--red); transform: translateX(var(--ind-x, 0)) !important; }
 .tabs > button { padding: 14px 0 6px; font-size: 15px; font-weight: 700; color: var(--muted); white-space: nowrap; }
