@@ -6,7 +6,7 @@ import { demoBackend } from './demo'
 function supabaseBackend() {
   const sb = createClient(SUPABASE_URL, SUPABASE_KEY)
   const ok = ({ data, error }) => {
-    if (error) throw new Error(error.message)
+    if (error) throw Object.assign(new Error(error.message), { code: error.code, status: error.status })
     return data
   }
   let me = null
@@ -14,7 +14,12 @@ function supabaseBackend() {
 
   return {
     async signUp({ email, password, username }) {
-      const data = ok(await sb.auth.signUp({ email, password, options: { data: { username } } }))
+      const data = ok(await sb.auth.signUp({
+        email,
+        password,
+        // O link de confirmação volta para o próprio site (e não para o localhost)
+        options: { data: { username }, emailRedirectTo: window.location.origin },
+      }))
       return { needsConfirmation: !data.session }
     },
     async signIn({ email, password }) {

@@ -20,7 +20,7 @@ export default function Login() {
         if (r.needsConfirmation) setMsg({ ok: true, text: 'Conta criada! Confirme pelo link que enviamos para o seu email e depois entre.' })
       }
     } catch (err) {
-      setMsg({ text: traduz(err.message) })
+      setMsg({ text: traduz(err) })
     } finally {
       setBusy(false)
     }
@@ -58,10 +58,15 @@ export default function Login() {
   )
 }
 
-function traduz(m) {
+function traduz(err) {
+  const m = err?.message || ''
+  // Limite de envio de emails do Supabase (o servidor de email padrão manda só alguns por hora
+  // para o projeto inteiro). Não é culpa de quem tentou, então a mensagem não fala em "tentativas".
+  if (err?.code === 'over_email_send_rate_limit' || /email rate limit/i.test(m))
+    return 'Não consegui enviar o email de confirmação agora porque o limite de emails do app foi atingido. Tente de novo daqui a uma hora.'
   if (/Invalid login/i.test(m)) return 'Email ou senha incorretos.'
   if (/Email not confirmed/i.test(m)) return 'Confirme seu email antes de entrar (veja sua caixa de entrada).'
   if (/already registered/i.test(m)) return 'Esse email já tem conta. Entre.'
-  if (/rate limit/i.test(m)) return 'Muitas tentativas. Espere um pouco e tente de novo.'
-  return m
+  if (err?.status === 429 || /rate limit/i.test(m)) return 'Muitas tentativas. Espere um pouco e tente de novo.'
+  return m || 'Algo deu errado. Tente de novo.'
 }
