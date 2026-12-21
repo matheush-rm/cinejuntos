@@ -143,7 +143,8 @@ export default function Import() {
             </button>
           </div>
 
-          <Segmented role="tablist" className="tabs flush" value={section} onChange={setSection}
+          <span className="label">Escolha a lista que vai preencher</span>
+          <Segmented role="tablist" className="status-seg import-tabs" label="Lista que vai preencher" value={section} onChange={setSection}
             options={SECTIONS.map((sec) => [sec.key, <>{sec.label} <span className="tab-count">{countLines(texts[sec.key])}</span></>])} />
           {SECTIONS.filter((sec) => sec.key === section).map((sec) => (
             <div key={sec.key} className="import-editor">
