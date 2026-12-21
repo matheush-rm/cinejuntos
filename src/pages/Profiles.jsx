@@ -4,6 +4,8 @@ import { api } from '../lib/api'
 import { useApp } from '../lib/store'
 import { Avatar } from '../components/ui'
 import Icon from '../components/Icon'
+import Segmented from '../components/Segmented'
+import { THEMES, setTheme, useTheme } from '../lib/theme'
 
 const KINDS = { casal: 'Casal', amigos: 'Amigos', familia: 'Família' }
 const COLORS = ['#e50914', '#f5c518', '#46d369', '#0071eb', '#b14aed', '#ff7a00', '#ff4f9a', '#14b8a6']
@@ -12,6 +14,7 @@ const COLORS = ['#e50914', '#f5c518', '#46d369', '#0071eb', '#b14aed', '#ff7a00'
 export default function Profiles() {
   const { groups, group, selectGroup, refresh, notify, profile, setProfile } = useApp()
   const nav = useNavigate()
+  const theme = useTheme()
   const [mode, setMode] = useState(null)
   const [name, setName] = useState('')
   const [kind, setKind] = useState('casal')
@@ -95,6 +98,10 @@ export default function Profiles() {
             {COLORS.map((c) => (
               <button key={c} className={`color ${profile.avatar_color === c ? 'on' : ''}`} style={{ background: c }} onClick={() => saveProfile({ avatar_color: c })} aria-label={`Cor ${c}`} />
             ))}
+          </div>
+          <div>
+            <span className="label first">Aparência</span>
+            <Segmented className="status-seg" label="Aparência" options={THEMES} value={theme} onChange={setTheme} />
           </div>
           <button className="btn ghost" onClick={() => api.signOut()}>Sair da conta</button>
         </section>
