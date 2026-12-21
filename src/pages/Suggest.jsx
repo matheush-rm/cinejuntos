@@ -66,17 +66,17 @@ export default function Suggest() {
   )
 
   return (
-    <div className="page">
+    <div className="page vstack">
       <h1 className="section-title">Sugestões</h1>
-      <div className="seg">
-        {[['grupo', 'Pro grupo'], ['titulo', 'Por título'], ['tema', 'Por tema'], ['roleta', 'Roleta']].map(([k, l]) => (
-          <button key={k} className={mode === k ? 'on' : ''} onClick={() => setMode(k)}>{l}</button>
+      <div className="pills" role="tablist">
+        {[['grupo', 'Para o grupo'], ['titulo', 'Por título'], ['tema', 'Por tema'], ['roleta', 'Roleta']].map(([k, l]) => (
+          <button key={k} role="tab" aria-selected={mode === k} className={mode === k ? 'on' : ''} onClick={() => setMode(k)}>{l}</button>
         ))}
       </div>
       {mode !== 'titulo' && mode !== 'roleta' && (
-        <div className="chips">
-          <button className={`chip ${type === 'movie' ? 'on' : ''}`} onClick={() => setType('movie')}>Filmes</button>
-          <button className={`chip ${type === 'tv' ? 'on' : ''}`} onClick={() => setType('tv')}>Séries</button>
+        <div className="toggle" role="radiogroup" aria-label="Tipo">
+          <button role="radio" aria-checked={type === 'movie'} className={type === 'movie' ? 'on' : ''} onClick={() => setType('movie')}>Filmes</button>
+          <button role="radio" aria-checked={type === 'tv'} className={type === 'tv' ? 'on' : ''} onClick={() => setType('tv')}>Séries</button>
         </div>
       )}
 
@@ -95,7 +95,7 @@ export default function Suggest() {
         <>
           {!seed ? (
             <>
-              <div className="search-box"><input placeholder="Um filme ou série que vocês amaram…" value={q} onChange={(e) => setQ(e.target.value)} autoFocus /></div>
+              <div className="search-box"><Icon name="search" size={20} /><input placeholder="Um filme ou série que vocês amaram…" value={q} onChange={(e) => setQ(e.target.value)} autoFocus /></div>
               <div className="pick-list">
                 {(found.data || []).slice(0, 8).map((r) => (
                   <button key={`${r.media_type}${r.tmdb_id}`} className="pick" onClick={() => setSeed(r)}>

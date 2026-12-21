@@ -4,13 +4,30 @@ import * as tmdb from '../lib/tmdb'
 import { api, ensureTitle } from '../lib/api'
 import { useApp } from '../lib/store'
 import { Avatar } from '../components/ui'
+import Icon from '../components/Icon'
 import { LISTA_INICIAL } from '../data/listaInicial'
 
 const SECTIONS = [
-  { key: 'quero_ver', type: 'movie', label: 'Filmes que queremos ver', status: 'quero_ver' },
-  { key: 'assistido', type: 'movie', label: 'Filmes que já vimos', status: 'assistido' },
-  { key: 'series', type: 'tv', label: 'Séries que já vimos', status: 'assistido' },
+  { key: 'quero_ver', type: 'movie', label: 'Queremos ver', hint: 'Filmes que ainda vão assistir', status: 'quero_ver' },
+  { key: 'assistido', type: 'movie', label: 'Já vimos', hint: 'Filmes que já assistiram', status: 'assistido' },
+  { key: 'series', type: 'tv', label: 'Séries', hint: 'Séries que já assistiram', status: 'assistido' },
 ]
+const countLines = (t) => t.split('\n').filter((l) => l.trim()).length
+const STEPS = [['edit', 'Escrever'], ['review', 'Conferir'], ['done', 'Salvar']]
+
+function Steps({ step }) {
+  const idx = { edit: 0, searching: 0, review: 1, importing: 2, done: 3 }[step]
+  return (
+    <ol className="steps">
+      {STEPS.map(([k, label], i) => (
+        <li key={k} className={i < idx ? 'done' : i === idx ? 'on' : ''}>
+          <span className="step-n">{i < idx ? <Icon name="check" size={14} /> : i + 1}</span>
+          {label}
+        </li>
+      ))}
+    </ol>
+  )
+}
 
 // "Título (2001)" -> { query: 'Título', year: 2001 }
 function parse(line) {
@@ -38,6 +55,10 @@ export default function Import() {
   const [progress, setProgress] = useState(0)
   const [who, setWho] = useState(members.map((m) => m.id))
   const [errors, setErrors] = useState([])
+  const [section, setSection] = useState('quero_ver')
+  const totalLines = SECTIONS.reduce((n, sec) => n + countLines(texts[sec.key]), 0)
+  const presetLines = SECTIONS.reduce((n, sec) => n + countLines(LISTA_INICIAL[sec.key]), 0)
+  const usingPreset = SECTIONS.every((sec) => texts[sec.key] === LISTA_INICIAL[sec.key])
 
   async function search() {
     const lines = []
@@ -106,26 +127,51 @@ export default function Import() {
   return (
     <div className="page import">
       <h1 className="section-title">Importar lista</h1>
+      <Steps step={step} />
 
       {step === 'edit' && (
         <>
-          <p className="muted">Um título por linha. Se quiser acertar a versão, coloque o ano entre parênteses: <em>Mulan (1998)</em>. Depois você confere cada resultado antes de salvar.</p>
-          <button className="btn gray small" onClick={() => setTexts(LISTA_INICIAL)}>Usar a lista do Matheus e da Larissa</button>
-          {SECTIONS.map((s) => (
-            <label key={s.key} className="import-field">
-              <span className="label">{s.label} <span className="muted">({texts[s.key].split('\n').filter((l) => l.trim()).length})</span></span>
-              <textarea rows={6} value={texts[s.key]} onChange={(e) => setTexts({ ...texts, [s.key]: e.target.value })} />
-            </label>
+          <div className={`preset ${usingPreset ? 'on' : ''}`}>
+            <div className="preset-avatars">{members.slice(0, 3).map((m) => <Avatar key={m.id} p={m} size={36} />)}</div>
+            <div className="preset-text">
+              <strong>Lista do Matheus e da Larissa</strong>
+              <span className="muted small">{presetLines} títulos já organizados, com sequências separadas e nomes em português</span>
+            </div>
+            <button className={`btn small ${usingPreset ? 'gray' : 'white'}`} onClick={() => setTexts(LISTA_INICIAL)} disabled={usingPreset}>
+              {usingPreset ? <><Icon name="check" size={18} /> Carregada</> : 'Carregar'}
+            </button>
+          </div>
+
+          <nav className="tabs flush" role="tablist">
+            {SECTIONS.map((sec) => (
+              <button key={sec.key} role="tab" aria-selected={section === sec.key} className={section === sec.key ? 'on' : ''} onClick={() => setSection(sec.key)}>
+                {sec.label} <span className="tab-count">{countLines(texts[sec.key])}</span>
+              </button>
+            ))}
+          </nav>
+          {SECTIONS.filter((sec) => sec.key === section).map((sec) => (
+            <div key={sec.key} className="import-editor">
+              <label className="label first" htmlFor={`txt-${sec.key}`}>{sec.hint}: um por linha</label>
+              <textarea id={`txt-${sec.key}`} rows={12} spellCheck={false} value={texts[sec.key]}
+                placeholder={sec.type === 'tv' ? 'Breaking Bad\nThe Boys (2019)' : 'Interestelar\nMulan (1998)'}
+                onChange={(e) => setTexts({ ...texts, [sec.key]: e.target.value })} />
+              <p className="muted small">Dica: o ano entre parênteses ajuda a achar a versão certa, como em <em>Mulan (1998)</em>. Você confere tudo antes de salvar.</p>
+            </div>
           ))}
-          <button className="btn red block" onClick={search}>Buscar no TMDB</button>
+
+          <div className="import-bar">
+            <span className="muted small">{totalLines} {totalLines === 1 ? 'título' : 'títulos'}</span>
+            <button className="btn red" onClick={search} disabled={!totalLines}><Icon name="search" size={20} /> Buscar no TMDB</button>
+          </div>
         </>
       )}
 
       {(step === 'searching' || step === 'importing') && (
-        <div className="card center">
-          <p>{step === 'searching' ? 'Procurando os títulos…' : 'Salvando na lista…'}</p>
-          <div className="bar"><i style={{ width: `${(progress / Math.max(1, step === 'searching' ? rows.length || progress : total)) * 100}%` }} /></div>
-          <p className="muted small">{progress} prontos</p>
+        <div className="import-progress">
+          <div className="big-number">{Math.round((progress / Math.max(1, step === 'searching' ? totalLines : total)) * 100)}%</div>
+          <p>{step === 'searching' ? 'Procurando cada título no TMDB' : 'Salvando nas listas'}</p>
+          <div className="bar"><i style={{ width: `${(progress / Math.max(1, step === 'searching' ? totalLines : total)) * 100}%` }} /></div>
+          <p className="muted small">{progress} de {step === 'searching' ? totalLines : total}</p>
         </div>
       )}
 
@@ -182,14 +228,19 @@ export default function Import() {
       )}
 
       {step === 'done' && (
-        <div className="card center">
+        <div className="import-done">
+          <span className="done-check"><Icon name="check" size={40} /></span>
           <h2>Lista importada</h2>
-          <p>{progress - errors.length} títulos salvos na lista de {who.length === 1 ? 'uma pessoa' : `${who.length} pessoas`}.</p>
+          <div className="summary">
+            <div><strong>{progress - errors.length}</strong><span>títulos salvos</span></div>
+            <div><strong>{who.length}</strong><span>{who.length === 1 ? 'pessoa' : 'pessoas'}</span></div>
+            <div><strong>{rows.filter((r) => !r.results.length).length}</strong><span>não encontrados</span></div>
+          </div>
           {errors.length > 0 && <details><summary className="err">{errors.length} deram erro</summary><ul className="small">{errors.map((e) => <li key={e}>{e}</li>)}</ul></details>}
-          <p className="muted small">Agora deem as notas de cada um na página do filme. O tempo juntos começa a contar a partir das próximas sessões registradas.</p>
-          <div className="hero-actions" style={{ justifyContent: 'center' }}>
-            <Link className="btn white" to="/grupo">Ver estatísticas</Link>
-            <Link className="btn gray" to="/lista">Minha lista</Link>
+          <p className="muted small">Agora cada um pode dar as notas na página do filme. O tempo juntos começa a contar a partir das próximas sessões.</p>
+          <div className="hero-actions">
+            <Link className="btn white" to="/lista">Ver minha lista</Link>
+            <Link className="btn gray" to="/grupo">Estatísticas</Link>
           </div>
         </div>
       )}

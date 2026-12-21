@@ -370,3 +370,74 @@ i.together { background: var(--together); } i.solo { background: var(--solo); }
 .row-between { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
 .row-between > div { display: flex; gap: 8px; }
 .time-card { background: #181818; }
+
+/* ---------- Seletores no estilo do app da Netflix ---------- */
+.vstack { display: flex; flex-direction: column; gap: 16px; }
+.vstack > * { margin-top: 0; margin-bottom: 0; flex-shrink: 0; }
+.vstack > .section-title { margin-bottom: -4px; }
+.pills { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin-inline: calc(var(--gut) * -1); padding-inline: var(--gut); }
+.pills::-webkit-scrollbar { display: none; }
+.pills button { flex: 0 0 auto; padding: 7px 16px; border-radius: 999px; border: 1px solid rgba(255,255,255,.45); color: #e5e5e5; font-size: 14px; font-weight: 500; }
+.pills button:hover { border-color: #fff; }
+.pills button.on { background: #e5e5e5; border-color: #e5e5e5; color: #141414; font-weight: 700; }
+.toggle { display: inline-flex; align-self: flex-start; background: #2a2a2a; border-radius: 4px; padding: 3px; }
+.toggle button { padding: 6px 16px; border-radius: 3px; font-size: 13px; font-weight: 700; color: #a3a3a3; }
+.toggle button.on { background: #4d4d4d; color: #fff; }
+.search-box { gap: 12px; }
+.search-box input { font-size: 16px; }
+
+/* ---------- Animações de toque/clique (como na Netflix) ---------- */
+.btn, .round-btn, .chip, .pills button, .toggle button, .tabs button, .status-seg button, .score-picker button,
+.icon-btn, .who-opt, .profile-tile, .color, .member-tabs button, .import-opt, .pick, .bottombar a, .top-links a, .add-btn {
+  transition: transform .12s ease, background-color .15s ease, border-color .15s ease, color .15s ease, opacity .15s ease;
+  -webkit-user-select: none; user-select: none;
+}
+.btn:active, .round-btn:active, .chip:active, .pills button:active, .toggle button:active, .status-seg button:active,
+.score-picker button:active, .icon-btn:active, .who-opt:active, .color:active, .member-tabs button:active, .import-opt:active,
+.pick:active, .add-btn:active { transform: scale(.94); }
+.tabs button:active, .bottombar a:active { opacity: .6; }
+.profile-tile:active .tile-avatars, .profile-tile:active .plus { transform: scale(.95); transition: transform .12s ease; }
+.btn.white:hover { background: rgba(255,255,255,.75); }
+.btn.gray:hover { background: rgba(109,109,110,.4); }
+.btn.red:active { background: #c11119; }
+/* capas: no toque escurecem e encolhem um pouco; no mouse crescem com atraso, como no navegador da Netflix */
+.poster, .similar, .list-item { transition: transform .3s cubic-bezier(.2,.8,.2,1), filter .15s ease; }
+.poster:active, .similar:active, .list-item:active { transform: scale(.97); filter: brightness(.8); transition-duration: .1s; }
+@media (hover: hover) {
+  .poster:hover { transform: scale(1.08); transition-delay: .15s; z-index: 3; box-shadow: 0 8px 24px rgba(0,0,0,.6); }
+  .similar:hover { filter: brightness(1.1); }
+  .poster:active { transform: scale(1.03); transition-delay: 0s; }
+}
+/* foco visível pelo teclado: contorno branco */
+:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+input:focus-visible, textarea:focus-visible, select:focus-visible { outline: none; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+
+/* ---------- Importar ---------- */
+.import { padding-bottom: 110px; }
+.steps { list-style: none; display: flex; gap: 6px; padding: 0; margin: 0 0 20px; font-size: 13px; color: #8c8c8c; }
+.steps li { display: flex; align-items: center; gap: 8px; }
+.steps li + li::before { content: ''; width: 24px; height: 1px; background: #444; margin-right: 2px; }
+.step-n { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 700; border: 1px solid #555; }
+.steps li.on { color: #fff; font-weight: 700; } .steps li.on .step-n { background: #fff; color: #000; border-color: #fff; }
+.steps li.done .step-n { background: var(--red); border-color: var(--red); color: #fff; }
+.preset { display: flex; align-items: center; gap: 14px; padding: 14px 16px; background: #181818; border-radius: 6px; border: 1px solid #2a2a2a; }
+.preset.on { border-color: #3a3a3a; }
+.preset-avatars { display: flex; } .preset-avatars .avatar + .avatar { margin-left: -10px; box-shadow: 0 0 0 2px #181818; }
+.preset-text { flex: 1; min-width: 0; display: grid; gap: 2px; }
+@media (max-width: 520px) { .preset { flex-wrap: wrap; } .preset .btn { width: 100%; } }
+.tabs.flush { margin: 22px 0 0; }
+.tab-count { display: inline-block; min-width: 22px; padding: 0 6px; margin-left: 4px; border-radius: 10px; background: #333; color: #ccc; font-size: 12px; line-height: 18px; text-align: center; }
+.tabs button.on .tab-count { background: var(--red); color: #fff; }
+.import-editor { padding-top: 16px; }
+.import-editor textarea { background: #181818; border: 1px solid #2f2f2f; border-radius: 4px; font-size: 15px; line-height: 1.7; padding: 14px 16px; min-height: 280px; }
+.import-editor textarea:focus { border-color: #666; background: #1c1c1c; }
+.import-bar { align-items: center; }
+.import-progress { display: grid; justify-items: center; gap: 10px; text-align: center; padding: 60px 0; }
+.import-progress .bar { width: min(420px, 100%); height: 4px; }
+.import-progress p { margin: 0; }
+.import-done { display: grid; justify-items: center; gap: 14px; text-align: center; padding: 30px 0; }
+.import-done .summary { width: min(480px, 100%); }
+.import-done .hero-actions { justify-content: center; }
+.done-check { width: 72px; height: 72px; border-radius: 50%; display: grid; place-items: center; background: var(--red); }
+.row-scroll { padding-block: 14px 20px; margin-block: -10px -10px; }
