@@ -201,8 +201,8 @@ export default function Group() {
         ))}
       </section>
 
-      <div className="center pad">
-        <Link to="/importar" className="btn gray small"><Icon name="upload" size={18} /> Importar lista de filmes</Link>{' '}
+      <div className="group-actions">
+        <Link to="/importar" className="btn gray small"><Icon name="upload" size={18} /> Importar lista de filmes</Link>
         <button className="btn ghost small" onClick={leave}>Sair do grupo</button>
       </div>
     </div>

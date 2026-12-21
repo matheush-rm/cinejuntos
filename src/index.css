@@ -336,8 +336,10 @@ main { padding-bottom: calc(76px + var(--safe-b)); min-height: 100vh; }
 /* Grupo */
 .group-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
 .group-head h1 { font-size: 28px; }
-.invite { display: grid; justify-items: end; gap: 2px; background: var(--bg2); padding: 10px 14px; border-radius: 8px; border: 1px dashed var(--line2); }
-.invite strong { letter-spacing: .25em; font-size: 18px; }
+.invite { display: grid; justify-items: center; gap: 4px; flex-shrink: 0; white-space: nowrap; background: var(--bg2); padding: 10px 14px; border-radius: 8px; border: 1px dashed var(--line2); }
+.invite strong { letter-spacing: .25em; margin-right: -.25em; font-size: 18px; } /* a margem tira o espaço depois da última letra */
+.invite-cta { display: inline-flex; align-items: center; gap: 6px; }
+.group-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; padding: 16px 0; }
 .member-row { display: flex; gap: 16px; margin: 18px 0 4px; overflow-x: auto; }
 .member { display: grid; justify-items: center; gap: 6px; font-size: 13px; }
 .big-number { font-size: clamp(36px, 11vw, 56px); font-weight: 900; line-height: 1.05; }
@@ -602,5 +604,5 @@ input:focus-visible, textarea:focus-visible, select:focus-visible { outline: non
 /* Pressionar (ajuste mais sutil e com mola na volta) */
 .btn, .round-btn, .chip, .pills button { transition: transform .25s var(--spring), background-color .15s ease, border-color .15s ease, color .15s ease; }
 .btn:active, .round-btn:active, .chip:active, .pills button:active { transform: scale(.95); transition-duration: .08s; }
-.add-btn { display: grid; place-items: center; }
+.add-btn.add-btn { position: absolute; display: grid; place-items: center; } /* repetido para vencer o position de .morph e [data-tip] */
 .add-btn.on { background: #fff; color: #000; border-color: #fff; }
