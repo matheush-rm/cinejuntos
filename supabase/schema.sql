@@ -254,3 +254,14 @@ grant execute on function public.create_group(text, text) to authenticated;
 grant execute on function public.join_group(text) to authenticated;
 grant execute on function public.leave_group(uuid) to authenticated;
 grant execute on function public.log_session(uuid, text, int, date, int, int, uuid[]) to authenticated;
+
+-- Funções só para usuários logados (o Supabase libera para "anon" por padrão)
+revoke execute on function public.create_group(text, text) from anon, public;
+revoke execute on function public.join_group(text) from anon, public;
+revoke execute on function public.leave_group(uuid) from anon, public;
+revoke execute on function public.log_session(uuid, text, int, date, int, int, uuid[]) from anon, public;
+revoke execute on function public.handle_new_user() from anon, authenticated, public;
+revoke execute on function public.is_member(uuid) from anon, public;
+revoke execute on function public.shares_group(uuid) from anon, public;
+grant execute on function public.is_member(uuid) to authenticated;
+grant execute on function public.shares_group(uuid) to authenticated;
