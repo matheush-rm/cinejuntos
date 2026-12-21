@@ -6,6 +6,8 @@ import { useApp, useAsync } from '../lib/store'
 import { STATUS, STATUS_ORDER, fmtMinutes } from '../lib/stats'
 import { Avatar, Modal, Score, Spinner, StatusPill } from '../components/ui'
 import Icon from '../components/Icon'
+import Segmented from '../components/Segmented'
+import { FadeImg, Ticker, haptic } from '../lib/motion'
 
 const today = () => new Date().toISOString().slice(0, 10)
 
@@ -28,6 +30,9 @@ export default function Title() {
   const [draft, setDraft] = useState(null)
   const [logging, setLogging] = useState(false)
   const [tab, setTab] = useState(null)
+  const [hoverScore, setHoverScore] = useState(0)
+  const [savedFlash, setSavedFlash] = useState(false)
+  const [burst, setBurst] = useState(0)
   useEffect(() => {
     setDraft(mine ? { ...mine } : null)
   }, [mine?.updated_at, mine?.status, mine?.episodes_watched]) // eslint-disable-line
@@ -101,16 +106,20 @@ export default function Title() {
         <div className="title-hero-body">
           <h1>{d.title}</h1>
           <div className="title-actions">
-            <button className="btn white play" onClick={() => setLogging(true)}><Icon name="play" size={26} /> Assistimos</button>
-            <button className={`round-btn ${inWatchlist ? 'on' : ''}`} onClick={toggleWatchlist}
-              aria-label={inWatchlist ? 'Tirar da lista do grupo' : 'Adicionar à lista do grupo'} title={inWatchlist ? 'Na lista do grupo' : 'Lista do grupo'}>
-              <Icon name={inWatchlist ? 'check' : 'plus'} />
+            <button className="btn white play" onClick={() => { haptic(); setLogging(true) }}><Icon name="play" size={26} /> Assistimos</button>
+            <button className={`round-btn morph ${inWatchlist ? 'on' : ''}`} onClick={() => { haptic(); toggleWatchlist() }}
+              aria-label={inWatchlist ? 'Tirar da lista do grupo' : 'Adicionar à lista do grupo'} data-tip={inWatchlist ? 'Tirar da lista do grupo' : 'Adicionar à lista do grupo'}>
+              <Icon name="plus" className="m-a" />
+              <Icon name="check" className="m-b" />
             </button>
-            <button className={`round-btn ${draft?.favorite ? 'on' : ''}`} onClick={() => save({ favorite: !draft?.favorite }, draft?.favorite ? 'Removido dos favoritos' : 'Adicionado aos favoritos')}
-              aria-label="Favoritar" title="Favorito">
-              <Icon name={draft?.favorite ? 'heart' : 'heartOutline'} />
+            <button className={`round-btn heart-btn ${draft?.favorite ? 'on' : ''}`}
+              onClick={() => { const fav = !draft?.favorite; haptic(fav ? 14 : 8); if (fav) setBurst((b) => b + 1); save({ favorite: fav }, fav ? 'Adicionado aos favoritos' : 'Removido dos favoritos') }}
+              aria-label={draft?.favorite ? 'Tirar dos favoritos' : 'Favoritar'} aria-pressed={!!draft?.favorite} data-tip={draft?.favorite ? 'Tirar dos favoritos' : 'Favoritar'}>
+              <span key={burst} className={`heart-wrap ${burst ? 'burst' : ''}`}>
+                <Icon name={draft?.favorite ? 'heart' : 'heartOutline'} />
+              </span>
             </button>
-            <button className="round-btn" onClick={share} aria-label="Compartilhar" title="Compartilhar"><Icon name="share" /></button>
+            <button className="round-btn" onClick={share} aria-label="Compartilhar" data-tip="Compartilhar"><Icon name="share" /></button>
             {d.trailer && <a className="btn gray trailer" href={d.trailer} target="_blank" rel="noreferrer">Trailer</a>}
           </div>
         </div>
@@ -145,18 +154,13 @@ export default function Title() {
       <section className="panel my-entry">
         <div className="panel-col">
           <h3>Minha lista</h3>
-          <div className="status-seg" role="radiogroup" aria-label="Status">
-            {STATUS_ORDER.map((s) => (
-              <button key={s} role="radio" aria-checked={draft?.status === s} className={draft?.status === s ? 'on' : ''} style={{ '--c': STATUS[s].color }}
-                onClick={() => save({ status: s, ...(s === 'assistido' ? { times_watched: Math.max(1, draft?.times_watched || 0) } : {}), ...(s === 'assistido' && type === 'tv' && d.episodes ? { episodes_watched: d.episodes } : {}) }, `Marcado como ${STATUS[s].label.toLowerCase()}`)}>
-                {STATUS[s].label}
-              </button>
-            ))}
-          </div>
+          <Segmented className="status-seg" label="Status" value={draft?.status}
+            options={STATUS_ORDER.map((s) => [s, STATUS[s].label])}
+            onChange={(s) => s !== draft?.status && save({ status: s, ...(s === 'assistido' ? { times_watched: Math.max(1, draft?.times_watched || 0) } : {}), ...(s === 'assistido' && type === 'tv' && d.episodes ? { episodes_watched: d.episodes } : {}) })} />
 
           {type === 'tv' && draft && (
             <div className="stepper">
-              <span>Episódios <strong>{draft.episodes_watched || 0}</strong>{d.episodes ? <span className="muted"> de {d.episodes}</span> : ''}</span>
+              <span>Episódios <strong><Ticker value={draft.episodes_watched || 0} /></strong>{d.episodes ? <span className="muted"> de {d.episodes}</span> : ''}</span>
               <div>
                 <button className="round-btn sm" aria-label="Um episódio a menos" onClick={() => save({ episodes_watched: Math.max(0, (draft.episodes_watched || 0) - 1) })}>−</button>
                 <button className="round-btn sm" aria-label="Mais um episódio" onClick={() => {
@@ -170,23 +174,42 @@ export default function Title() {
 
           {draft && (draft.status === 'assistido' || draft.times_watched > 0) && (
             <div className="stepper">
-              <span><Icon name="repeat" size={18} className="muted" /> Vezes que assisti <strong>{draft.times_watched || 0}</strong></span>
+              <span><Icon name="repeat" size={18} className="muted" /> Vezes que assisti <strong><Ticker value={draft.times_watched || 0} /></strong></span>
               <div>
                 <button className="round-btn sm" aria-label="Uma vez a menos" onClick={() => save({ times_watched: Math.max(0, (draft.times_watched || 0) - 1) })}>−</button>
-                <button className="round-btn sm" aria-label="Mais uma vez" onClick={() => save({ times_watched: (draft.times_watched || 0) + 1, status: 'assistido' }, 'Mais uma vez registrada')}><Icon name="plus" size={18} /></button>
+                <button className="round-btn sm" aria-label="Mais uma vez" onClick={() => { haptic(); save({ times_watched: (draft.times_watched || 0) + 1, status: 'assistido' }) }}><Icon name="plus" size={18} /></button>
               </div>
             </div>
           )}
 
           <label className="label">Minha nota</label>
-          <div className="score-picker">
-            {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => (
-              <button key={n} className={draft?.score >= n ? 'on' : ''} onClick={() => save({ score: draft?.score === n ? null : n, status: draft?.status || 'assistido' })} aria-label={`Nota ${n}`}>
-                {n}
-              </button>
-            ))}
+          <div className={`score-picker ${hoverScore ? 'previewing' : ''}`} role="radiogroup" aria-label="Minha nota" onPointerLeave={(e) => e.pointerType === 'mouse' && setHoverScore(0)}
+            onTouchMove={(e) => {
+              const t = e.touches[0]
+              const el = document.elementFromPoint(t.clientX, t.clientY)?.closest('.score-picker button')
+              const n = el ? Number(el.getAttribute('aria-label').replace(/\D/g, '')) : 0
+              if (n && n !== hoverScore) { setHoverScore(n); haptic(4) }
+            }}
+            onTouchEnd={(e) => {
+              if (hoverScore) { e.preventDefault(); save({ score: hoverScore, status: draft?.status || 'assistido' }); haptic(10) }
+              setHoverScore(0)
+            }}>
+            {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => {
+              const cur = draft?.score || 0
+              return (
+                <button key={n} role="radio" aria-checked={cur === n} aria-label={`Nota ${n}`}
+                  className={`${cur >= n ? 'on' : ''} ${hoverScore >= n ? 'preview' : ''} ${cur === n ? 'picked' : ''}`}
+                  style={{ '--i': n - 1 }}
+                  onPointerEnter={(e) => e.pointerType === 'mouse' && setHoverScore(n)}
+                  onClick={() => { haptic(n === 10 ? 18 : 8); save({ score: cur === n ? null : n, status: draft?.status || 'assistido' }) }}>
+                  <span key={cur === n ? `p${n}` : n}>{n}</span>
+                </button>
+              )
+            })}
           </div>
-          <div className="score-caption">{draft?.score ? `${draft.score}/10 · ${scoreWord(draft.score)}` : 'Toque para dar nota'}</div>
+          <div className="score-caption" aria-live="polite">
+            {hoverScore ? <span className="muted">{hoverScore}/10 · {scoreWord(hoverScore)}</span> : draft?.score ? `${draft.score}/10 · ${scoreWord(draft.score)}` : 'Passe o dedo ou toque para dar nota'}
+          </div>
         </div>
 
         <div className="panel-col">
@@ -195,18 +218,18 @@ export default function Title() {
             value={draft?.review || ''} onChange={(e) => setDraft({ ...(draft || { media_type: type, tmdb_id: tmdbId, status: 'assistido', episodes_watched: 0 }), review: e.target.value })} />
           <div className="row-between">
             {mine ? <button className="btn small ghost" onClick={async () => { await api.deleteEntry(type, tmdbId); setDraft(null); groupEntries.reload(); notify('Removido da sua lista') }}>Remover da lista</button> : <span />}
-            <button className="btn small red" onClick={() => save({ review: draft?.review?.trim() || null }, 'Avaliação salva')}>Salvar avaliação</button>
+            <button className={`btn small red save-btn ${savedFlash ? 'saved' : ''}`}
+              onClick={async () => { await save({ review: draft?.review?.trim() || null }); haptic(); setSavedFlash(true); setTimeout(() => setSavedFlash(false), 1600) }}>
+              <span className="save-a">Salvar avaliação</span>
+              <span className="save-b" aria-hidden={!savedFlash}><Icon name="check" size={18} /> Salva</span>
+            </button>
           </div>
         </div>
       </section>
 
-      <nav className="tabs" role="tablist">
-        {tabs.map(([k, label]) => (
-          <button key={k} role="tab" aria-selected={currentTab === k} className={currentTab === k ? 'on' : ''} onClick={() => setTab(k)}>{label}</button>
-        ))}
-      </nav>
+      <Segmented role="tablist" className="tabs" options={tabs} value={currentTab} onChange={setTab} />
 
-      <div className="tab-body">
+      <div className="tab-body" key={currentTab}>
         {currentTab === 'grupo' && (
           <>
             {others.length === 0 && <p className="muted">Ninguém mais marcou esse título ainda.</p>}
@@ -288,8 +311,8 @@ function SimilarCard({ item }) {
   return (
     <Link to={`/t/${item.media_type}/${item.tmdb_id}`} className="similar">
       <div className="similar-img">
-        {land && <img className="land" src={land} alt="" loading="lazy" />}
-        {portrait && <img className="portrait" src={portrait} alt="" loading="lazy" />}
+        {land && <FadeImg className="land" src={land} alt="" loading="lazy" />}
+        {portrait && <FadeImg className="portrait" src={portrait} alt="" loading="lazy" />}
         {!land && !portrait && <div className="noimg">{item.title}</div>}
         <span className="similar-name">{item.title}</span>
       </div>
@@ -299,7 +322,9 @@ function SimilarCard({ item }) {
             {item.vote_average > 0 && <span className="match">{Math.round(item.vote_average * 10)}% relevante</span>}
             <span className="muted"> {item.year || ''}</span>
           </div>
-          <button className={`round-btn sm ${added ? 'on' : ''}`} onClick={add} aria-label="Adicionar à lista do grupo"><Icon name={added ? 'check' : 'plus'} size={18} /></button>
+          <button className={`round-btn sm morph ${added ? 'on' : ''}`} onClick={(e) => { haptic(); add(e) }} aria-label="Adicionar à lista do grupo" data-tip={added ? 'Na lista do grupo' : 'Adicionar à lista do grupo'}>
+            <Icon name="plus" size={18} className="m-a" /><Icon name="check" size={18} className="m-b" />
+          </button>
         </div>
         <p>{item.overview}</p>
       </div>
@@ -341,6 +366,7 @@ function LogSession({ d, type, onClose, onDone }) {
         group_id: group?.id || null, media_type: type, tmdb_id: d.tmdb_id, watched_on: date,
         minutes: Number(minutes), episodes: type === 'tv' ? Number(episodes) : 0, participants: who,
       })
+      haptic(14)
       notify(who.length > 1 ? 'Sessão juntos registrada' : 'Sessão registrada')
       onDone()
     } catch (err) {

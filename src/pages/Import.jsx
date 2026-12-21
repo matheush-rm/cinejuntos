@@ -5,6 +5,7 @@ import { api, ensureTitle } from '../lib/api'
 import { useApp } from '../lib/store'
 import { Avatar } from '../components/ui'
 import Icon from '../components/Icon'
+import Segmented from '../components/Segmented'
 import { LISTA_INICIAL } from '../data/listaInicial'
 
 const SECTIONS = [
@@ -142,13 +143,8 @@ export default function Import() {
             </button>
           </div>
 
-          <nav className="tabs flush" role="tablist">
-            {SECTIONS.map((sec) => (
-              <button key={sec.key} role="tab" aria-selected={section === sec.key} className={section === sec.key ? 'on' : ''} onClick={() => setSection(sec.key)}>
-                {sec.label} <span className="tab-count">{countLines(texts[sec.key])}</span>
-              </button>
-            ))}
-          </nav>
+          <Segmented role="tablist" className="tabs flush" value={section} onChange={setSection}
+            options={SECTIONS.map((sec) => [sec.key, <>{sec.label} <span className="tab-count">{countLines(texts[sec.key])}</span></>])} />
           {SECTIONS.filter((sec) => sec.key === section).map((sec) => (
             <div key={sec.key} className="import-editor">
               <label className="label first" htmlFor={`txt-${sec.key}`}>{sec.hint}: um por linha</label>

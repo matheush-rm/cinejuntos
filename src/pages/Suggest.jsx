@@ -5,6 +5,19 @@ import { useApp, useAsync } from '../lib/store'
 import { groupInsights, topGenres } from '../lib/stats'
 import { Grid, Poster, Spinner } from '../components/ui'
 import Icon from '../components/Icon'
+import Segmented from '../components/Segmented'
+import { haptic } from '../lib/motion'
+
+// Botão "+" da capa: vira check depois de adicionar
+function AddButton({ onAdd }) {
+  const [done, setDone] = useState(false)
+  return (
+    <button className={`add-btn morph ${done ? 'on' : ''}`} aria-label="Adicionar à lista do grupo"
+      onClick={async (e) => { e.preventDefault(); if (done) return; haptic(); await onAdd(); setDone(true) }}>
+      <Icon name="plus" size={18} className="m-a" /><Icon name="check" size={18} className="m-b" />
+    </button>
+  )
+}
 
 export default function Suggest() {
   const { group, members, memberIds, notify } = useApp()
@@ -48,6 +61,29 @@ export default function Suggest() {
 
   const watchlist = useAsync(() => (group ? api.getWatchlist(group.id) : []), [group?.id])
   const [roulette, setRoulette] = useState(null)
+  const [spinning, setSpinning] = useState(false)
+  // Roleta: passa rápido por vários títulos e desacelera até parar no sorteado
+  function spin() {
+    const list = watchlist.data || []
+    if (!list.length) return
+    setSpinning(true)
+    const final = list[Math.floor(Math.random() * list.length)]
+    const steps = Math.min(14, 6 + list.length)
+    let i = 0
+    const tick = () => {
+      i++
+      if (i >= steps) {
+        setRoulette(final)
+        setSpinning(false)
+        haptic(20)
+        return
+      }
+      setRoulette(list[Math.floor(Math.random() * list.length)])
+      haptic(3)
+      setTimeout(tick, 50 + i * i * 4)
+    }
+    tick()
+  }
 
   async function add(item) {
     if (!group) return notify('Crie ou entre em um grupo primeiro')
@@ -61,7 +97,7 @@ export default function Suggest() {
   }
   const card = (it) => (
     <Poster key={`${it.media_type}${it.tmdb_id}`} item={it}>
-      <button className="add-btn" aria-label="Adicionar à lista do grupo" onClick={(e) => { e.preventDefault(); add(it) }}>+</button>
+      <AddButton onAdd={() => add(it)} />
     </Poster>
   )
 
@@ -74,10 +110,7 @@ export default function Suggest() {
         ))}
       </div>
       {mode !== 'titulo' && mode !== 'roleta' && (
-        <div className="toggle" role="radiogroup" aria-label="Tipo">
-          <button role="radio" aria-checked={type === 'movie'} className={type === 'movie' ? 'on' : ''} onClick={() => setType('movie')}>Filmes</button>
-          <button role="radio" aria-checked={type === 'tv'} className={type === 'tv' ? 'on' : ''} onClick={() => setType('tv')}>Séries</button>
-        </div>
+        <Segmented className="toggle" label="Tipo" value={type} onChange={setType} options={[['movie', 'Filmes'], ['tv', 'Séries']]} />
       )}
 
       {mode === 'grupo' && (
@@ -150,8 +183,13 @@ export default function Suggest() {
             <p className="muted">A lista do grupo está vazia.</p>
           ) : (
             <>
-              <button className="btn red" onClick={() => setRoulette(watchlist.data[Math.floor(Math.random() * watchlist.data.length)])}><Icon name="shuffle" size={20} /> Sortear</button>
-              {roulette && <div className="roulette-pick"><Poster item={roulette} /><h2>{roulette.titles?.title}</h2></div>}
+              <button className="btn red" disabled={spinning} onClick={spin}><Icon name="shuffle" size={20} className={spinning ? 'spin' : ''} /> {spinning ? 'Sorteando…' : roulette ? 'Sortear de novo' : 'Sortear'}</button>
+              {roulette && (
+                <div className={`roulette-pick ${spinning ? 'spinning' : 'landed'}`} key={spinning ? 'spin' : `${roulette.media_type}${roulette.tmdb_id}`}>
+                  <Poster item={roulette} />
+                  <h2>{roulette.titles?.title}</h2>
+                </div>
+              )}
             </>
           )}
         </div>

@@ -5,11 +5,15 @@ import { fmtMinutes, groupInsights, monthly, timeStats, topGenres } from '../lib
 import { Avatar, Poster, Row, Score, Spinner } from '../components/ui'
 import { KINDS } from './Profiles'
 import Icon from '../components/Icon'
+import { useCountUp } from '../lib/motion'
 
 export default function Group() {
   const { user, group, groups, members, memberIds, memberById, notify, refresh, selectGroup } = useApp()
   const sessions = useAsync(() => api.getSessions(memberIds), [memberIds.join()])
   const entries = useAsync(() => api.getEntries(memberIds), [memberIds.join()])
+  const t = sessions.data ? timeStats(members, sessions.data) : null
+  const togetherMin = t ? (members.length === 2 ? t.allTogether : t.groupTogether) : 0
+  const shownMin = useCountUp(togetherMin, 1100)
 
   if (!group)
     return (
@@ -21,7 +25,6 @@ export default function Group() {
     )
   if (sessions.loading || entries.loading) return <div className="page center"><Spinner /></div>
 
-  const t = timeStats(members, sessions.data)
   const ins = groupInsights(members, entries.data)
   const myMonths = monthly(user.id, memberIds, sessions.data)
   const maxMonth = Math.max(1, ...myMonths.map((m) => m.together + m.solo))
@@ -77,7 +80,7 @@ export default function Group() {
       {/* Tempo juntos x sozinho */}
       <section className="card time-card">
         <span className="eyebrow">Tempo de tela</span>
-        <div className="big-number">{fmtMinutes(isCouple ? t.allTogether : t.groupTogether)}</div>
+        <div className="big-number">{fmtMinutes(shownMin)}</div>
         <p className="muted">{isCouple ? 'assistindo juntos' : 'em sessões com 2 ou mais do grupo'} · {plural(sessions.data.filter((s) => s.participants.filter((p) => memberById[p]).length >= 2).length, 'sessão', 'sessões')}</p>
         <div className="time-bars">
           {members.map((m) => {
@@ -85,7 +88,7 @@ export default function Group() {
             return (
               <div key={m.id} className="time-bar">
                 <div className="time-label"><Avatar p={m} size={22} /> <span>{m.id === user.id ? 'Eu' : m.username}</span><span className="muted small">{fmtMinutes(p.total)}</span></div>
-                <div className="stack" style={{ width: `${(p.total / maxTime) * 100}%` }}>
+                <div className="stack grow-x" style={{ width: `${(p.total / maxTime) * 100}%` }}>
                   <i className="together" style={{ flex: p.together }} />
                   <i className="solo" style={{ flex: p.solo }} />
                 </div>

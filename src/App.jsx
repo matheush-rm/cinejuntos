@@ -41,6 +41,7 @@ function Shell() {
       {!hasTmdb() && <div className="warn">Falta a chave do TMDB (VITE_TMDB_TOKEN). Veja o README.</div>}
       <main>
         <ErrorBoundary resetKey={location.pathname}>
+        <div className="route-fade" key={location.pathname}>
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/buscar" element={<Search />} />
@@ -53,6 +54,7 @@ function Shell() {
           <Route path="/entrar/:code" element={<Navigate to="/grupo" replace />} />
           <Route path="*" element={<Navigate to="/" />} />
         </Routes>
+        </div>
         </ErrorBoundary>
       </main>
     </>

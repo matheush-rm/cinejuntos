@@ -1,9 +1,10 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, NavLink } from 'react-router-dom'
 import { img } from '../lib/tmdb'
 import { STATUS } from '../lib/stats'
 import { useApp } from '../lib/store'
 import Icon from './Icon'
+import { FadeImg } from '../lib/motion'
 
 export function Avatar({ p, size = 32, ring }) {
   if (!p) return null
@@ -25,8 +26,8 @@ export function Poster({ item, badge, children, wide }) {
   // Celular: capa em pé. Computador: imagem deitada com o nome por cima (como na Netflix).
   return (
     <Link to={`/t/${item.media_type}/${item.tmdb_id}`} className={`poster ${wide ? 'wide' : ''}`} title={t.title}>
-      {portrait && !wide && <img className="portrait" src={portrait} alt={t.title} loading="lazy" />}
-      {land && <img className="land" src={land} alt={t.title} loading="lazy" />}
+      {portrait && !wide && <FadeImg className="portrait" src={portrait} alt={t.title} loading="lazy" />}
+      {land && <FadeImg className="land" src={land} alt={t.title} loading="lazy" />}
       {!portrait && !land && <div className="noimg">{t.title}</div>}
       <span className="poster-name">{t.title}</span>
       {badge}
@@ -64,11 +65,7 @@ export function Grid({ items, loading, render }) {
   )
 }
 
-export const StatusPill = ({ s }) => (
-  <span className="pill" style={{ '--c': STATUS[s]?.color }}>
-    {STATUS[s]?.label}
-  </span>
-)
+export const StatusPill = ({ s }) => <span className={`status-text s-${s}`}>{STATUS[s]?.label}</span>
 
 export function Score({ value, size = 'md' }) {
   if (!value) return <span className="muted">–</span>
@@ -79,7 +76,13 @@ export function Spinner() {
   return <div className="spinner" aria-label="Carregando" />
 }
 
-export function Modal({ title, onClose, children }) {
+export function Modal({ title, onClose: onClosed, children }) {
+  const [closing, setClosing] = useState(false)
+  const onClose = () => {
+    if (closing) return
+    setClosing(true)
+    setTimeout(onClosed, 200)
+  }
   useEffect(() => {
     const k = (e) => e.key === 'Escape' && onClose()
     window.addEventListener('keydown', k)
@@ -90,7 +93,7 @@ export function Modal({ title, onClose, children }) {
     }
   }, [onClose])
   return (
-    <div className="modal-bg" onClick={onClose}>
+    <div className={`modal-bg ${closing ? 'closing' : ''}`} onClick={onClose}>
       <div className="modal" onClick={(e) => e.stopPropagation()} role="dialog" aria-label={title}>
         <div className="modal-head">
           <h3>{title}</h3>

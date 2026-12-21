@@ -62,9 +62,12 @@ export function AppProvider({ children }) {
   }
 
   function notify(msg) {
-    setToast(msg)
     clearTimeout(toastTimer.current)
-    toastTimer.current = setTimeout(() => setToast(null), 2600)
+    setToast({ msg, id: Date.now(), leaving: false })
+    toastTimer.current = setTimeout(() => {
+      setToast((t) => t && { ...t, leaving: true })
+      toastTimer.current = setTimeout(() => setToast(null), 220)
+    }, 2400)
   }
 
   const group = groups.find((g) => g.id === activeId) || groups[0] || null
@@ -75,7 +78,7 @@ export function AppProvider({ children }) {
   return (
     <Ctx.Provider value={{ user, profile, groups, group, members, memberIds, memberById, refresh, selectGroup, notify, setProfile, invite }}>
       {children}
-      {toast && <div className="toast">{toast}</div>}
+      {toast && <div key={toast.id} className={`toast ${toast.leaving ? 'leaving' : ''}`} role="status">{toast.msg}</div>}
     </Ctx.Provider>
   )
 }
