@@ -164,3 +164,19 @@ export function listSummary(entries) {
   }
   return { counts, mean: scoreN ? scoreSum / scoreN : null, minutes, total: entries.length }
 }
+
+// Temporadas: o progresso é guardado como "episódios assistidos desde o início".
+// Fim da temporada n = soma dos episódios da T1 até a Tn.
+export function seasonEnd(seasons, n) {
+  return seasons.filter((s) => s.number <= n).reduce((a, s) => a + s.episodes, 0)
+}
+// Temporadas completas para um progresso
+export function seasonsDone(seasons, count) {
+  let acc = 0, done = 0
+  for (const s of seasons) {
+    acc += s.episodes
+    if (count >= acc) done = s.number
+    else break
+  }
+  return done
+}

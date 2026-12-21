@@ -253,13 +253,11 @@ create policy "sessions delete" on public.sessions for delete using (created_by 
 grant execute on function public.create_group(text, text) to authenticated;
 grant execute on function public.join_group(text) to authenticated;
 grant execute on function public.leave_group(uuid) to authenticated;
-grant execute on function public.log_session(uuid, text, int, date, int, int, uuid[]) to authenticated;
 
 -- Funções só para usuários logados (o Supabase libera para "anon" por padrão)
 revoke execute on function public.create_group(text, text) from anon, public;
 revoke execute on function public.join_group(text) from anon, public;
 revoke execute on function public.leave_group(uuid) from anon, public;
-revoke execute on function public.log_session(uuid, text, int, date, int, int, uuid[]) from anon, public;
 revoke execute on function public.handle_new_user() from anon, authenticated, public;
 revoke execute on function public.is_member(uuid) from anon, public;
 revoke execute on function public.shares_group(uuid) from anon, public;
@@ -387,3 +385,73 @@ drop policy if exists "errors insert" on public.client_errors;
 create policy "errors insert" on public.client_errors for insert to authenticated with check (user_id = auth.uid());
 revoke all on public.client_errors from anon;
 grant insert on public.client_errors to authenticated;
+
+-- Séries por temporada: p_progress = "assisti até o episódio N da série" (absoluto).
+-- Sem p_progress, soma p_episodes ao progresso de cada pessoa (modo "mais alguns episódios").
+drop function if exists public.log_session(uuid, text, int, date, int, int, uuid[]);
+create or replace function public.log_session(
+  p_group uuid, p_media_type text, p_tmdb_id int, p_watched_on date,
+  p_minutes int, p_episodes int, p_participants uuid[], p_progress int default null
+) returns public.sessions language plpgsql security definer set search_path = public as $$
+declare s sessions; u uuid; total int;
+begin
+  if auth.uid() is null then raise exception 'not authenticated'; end if;
+  foreach u in array p_participants loop
+    if not shares_group(u) then raise exception 'Participante fora dos seus grupos'; end if;
+  end loop;
+  if p_group is not null and not is_member(p_group) then raise exception 'Grupo inválido'; end if;
+
+  select episodes into total from titles where media_type = p_media_type and tmdb_id = p_tmdb_id;
+  if p_media_type = 'tv' and total is not null and total > 0
+     and (coalesce(p_progress, 0) > total or coalesce(p_episodes, 0) > total) then
+    raise exception 'Essa série tem só % episódios', total;
+  end if;
+
+  insert into sessions (group_id, media_type, tmdb_id, watched_on, minutes, episodes, participants, created_by)
+  values (p_group, p_media_type, p_tmdb_id, coalesce(p_watched_on, current_date), p_minutes,
+          coalesce(p_episodes, 0), p_participants, auth.uid())
+  returning * into s;
+
+  foreach u in array p_participants loop
+    if p_media_type = 'movie' then
+      insert into entries (user_id, media_type, tmdb_id, status, times_watched)
+      values (u, p_media_type, p_tmdb_id, 'assistido', 1)
+      on conflict (user_id, media_type, tmdb_id)
+      do update set status = 'assistido', times_watched = entries.times_watched + 1, updated_at = now();
+    else
+      insert into entries (user_id, media_type, tmdb_id, status, episodes_watched)
+      values (u, p_media_type, p_tmdb_id, 'assistindo', coalesce(p_progress, coalesce(p_episodes, 0)))
+      on conflict (user_id, media_type, tmdb_id)
+      do update set episodes_watched = case
+                      when p_progress is not null then greatest(entries.episodes_watched, p_progress)
+                      else entries.episodes_watched + coalesce(p_episodes, 0) end,
+                    status = case when entries.status in ('quero_ver','pausado') then 'assistindo' else entries.status end,
+                    updated_at = now();
+      if total is not null and total > 0 then
+        update entries set status = 'assistido', episodes_watched = least(episodes_watched, total),
+                           times_watched = greatest(times_watched, 1)
+        where user_id = u and media_type = p_media_type and tmdb_id = p_tmdb_id and episodes_watched >= total;
+      end if;
+    end if;
+  end loop;
+  return s;
+end $$;
+revoke execute on function public.log_session(uuid, text, int, date, int, int, uuid[], int) from anon, public;
+grant execute on function public.log_session(uuid, text, int, date, int, int, uuid[], int) to authenticated;
+
+-- Série: o progresso nunca passa do total de episódios conhecido
+create or replace function public.clamp_episodes()
+returns trigger language plpgsql security definer set search_path = public as $$
+declare total int;
+begin
+  if new.media_type = 'tv' then
+    select episodes into total from titles where media_type = new.media_type and tmdb_id = new.tmdb_id;
+    if total is not null and total > 0 and new.episodes_watched > total then new.episodes_watched := total; end if;
+    if new.episodes_watched < 0 then new.episodes_watched := 0; end if;
+  end if;
+  return new;
+end $$;
+revoke execute on function public.clamp_episodes() from anon, authenticated, public;
+drop trigger if exists entries_clamp_episodes on public.entries;
+create trigger entries_clamp_episodes before insert or update on public.entries
+  for each row execute function public.clamp_episodes();

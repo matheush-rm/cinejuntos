@@ -112,6 +112,7 @@ function supabaseBackend() {
           p_minutes: s.minutes,
           p_episodes: s.episodes,
           p_participants: s.participants,
+          p_progress: s.progress ?? null,
         }),
       ),
     deleteSession: async (id) => ok(await sb.from('sessions').delete().eq('id', id)),

@@ -63,12 +63,21 @@ export async function details(type, id) {
   const base = normalize(d, type)
   const trailer = (d.videos?.results || []).find((v) => v.site === 'YouTube' && v.type === 'Trailer')
   const providers = d['watch/providers']?.results?.BR?.flatrate || []
+  const today = new Date().toISOString().slice(0, 10)
+  const seasonList = type === 'tv'
+    ? (d.seasons || [])
+        .filter((s) => s.season_number > 0 && s.episode_count > 0 && s.air_date && s.air_date <= today)
+        .sort((a, b) => a.season_number - b.season_number)
+        .map((s) => ({ number: s.season_number, name: s.name, episodes: s.episode_count, year: Number(s.air_date.slice(0, 4)) }))
+    : []
+  const airedEpisodes = seasonList.reduce((n, s) => n + s.episodes, 0)
   return {
     ...base,
+    seasonList,
     genres: (d.genres || []).map((g) => g.name),
     runtime: type === 'movie' ? d.runtime || 110 : d.episode_run_time?.[0] || d.last_episode_to_air?.runtime || 45,
-    episodes: type === 'tv' ? d.number_of_episodes || null : null,
-    seasons: type === 'tv' ? d.number_of_seasons : null,
+    episodes: type === 'tv' ? airedEpisodes || d.number_of_episodes || null : null,
+    seasons: type === 'tv' ? seasonList.length || d.number_of_seasons : null,
     tagline: d.tagline,
     cast: (d.credits?.cast || []).slice(0, 12).map((c) => ({ name: c.name, character: c.character, profile_path: c.profile_path })),
     trailer: trailer ? `https://www.youtube.com/watch?v=${trailer.key}` : null,

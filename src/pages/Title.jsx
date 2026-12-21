@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import * as tmdb from '../lib/tmdb'
 import { api, ensureTitle } from '../lib/api'
 import { useApp, useAsync } from '../lib/store'
-import { STATUS, STATUS_ORDER, fmtMinutes } from '../lib/stats'
+import { STATUS, STATUS_ORDER, fmtMinutes, seasonEnd, seasonsDone } from '../lib/stats'
 import { Avatar, Modal, Score, Spinner, StatusPill } from '../components/ui'
 import Icon from '../components/Icon'
 import Segmented from '../components/Segmented'
@@ -158,18 +158,9 @@ export default function Title() {
             options={STATUS_ORDER.map((s) => [s, STATUS[s].label])}
             onChange={(s) => s !== draft?.status && save({ status: s, ...(s === 'assistido' ? { times_watched: Math.max(1, draft?.times_watched || 0) } : {}), ...(s === 'assistido' && type === 'tv' && d.episodes ? { episodes_watched: d.episodes } : {}) })} />
 
-          {type === 'tv' && draft && (
-            <div className="stepper">
-              <span>Episódios <strong><Ticker value={draft.episodes_watched || 0} /></strong>{d.episodes ? <span className="muted"> de {d.episodes}</span> : ''}</span>
-              <div>
-                <button className="round-btn sm" aria-label="Um episódio a menos" onClick={() => save({ episodes_watched: Math.max(0, (draft.episodes_watched || 0) - 1) })}>−</button>
-                <button className="round-btn sm" aria-label="Mais um episódio" onClick={() => {
-                  const ep = (draft.episodes_watched || 0) + 1
-                  save({ episodes_watched: ep, status: d.episodes && ep >= d.episodes ? 'assistido' : draft.status === 'quero_ver' ? 'assistindo' : draft.status })
-                }}><Icon name="plus" size={18} /></button>
-              </div>
-              {d.episodes > 0 && <div className="bar"><i style={{ width: `${Math.min(100, ((draft.episodes_watched || 0) / d.episodes) * 100)}%` }} /></div>}
-            </div>
+          {type === 'tv' && d.seasonList.length > 0 && (
+            <SeasonProgress seasons={d.seasonList} count={draft?.episodes_watched || 0}
+              onChange={(ep) => save({ episodes_watched: ep, status: ep >= d.episodes ? 'assistido' : ep > 0 ? (draft?.status === 'assistido' ? 'assistindo' : draft?.status === 'quero_ver' || !draft ? 'assistindo' : draft.status) : draft?.status || 'quero_ver' })} />
           )}
 
           {draft && (draft.status === 'assistido' || draft.times_watched > 0) && (
@@ -345,26 +336,71 @@ function scoreWord(n) {
   return ['', 'Horrível', 'Muito ruim', 'Ruim', 'Fraco', 'Ok', 'Bom', 'Muito bom', 'Ótimo', 'Incrível', 'Obra-prima'][n]
 }
 
+// Progresso da série por temporada inteira: toca numa temporada para marcar até ela
+function SeasonProgress({ seasons, count, onChange }) {
+  const done = seasonsDone(seasons, count)
+  return (
+    <div className="season-progress">
+      <div className="row-between">
+        <span>Temporadas assistidas <strong><Ticker value={done} /></strong> <span className="muted">de {seasons.length}</span></span>
+      </div>
+      <div className="season-chips" role="group" aria-label="Temporadas assistidas">
+        {seasons.map((s) => {
+          const on = s.number <= done
+          return (
+            <button key={s.number} type="button" className={`season-chip ${on ? 'on' : ''}`} aria-pressed={on}
+              title={`${s.name} · ${s.episodes} episódios`}
+              onClick={() => { haptic(); onChange(s.number === done ? seasonEnd(seasons, s.number - 1) : seasonEnd(seasons, s.number)) }}>
+              T{s.number}
+            </button>
+          )
+        })}
+      </div>
+      <div className="bar"><i style={{ width: `${(done / seasons.length) * 100}%` }} /></div>
+    </div>
+  )
+}
+
 function LogSession({ d, type, onClose, onDone }) {
-  const { user, group, members, notify } = useApp()
+  const { user, group, members, memberById, notify } = useApp()
   const [who, setWho] = useState(members.map((m) => m.id))
   const [date, setDate] = useState(today())
-  const [episodes, setEpisodes] = useState(type === 'tv' ? 1 : 0)
-  const [minutes, setMinutes] = useState(type === 'movie' ? d.runtime : d.runtime)
+  const seasons = d.seasonList || []
+  const [picked, setPicked] = useState([]) // números das temporadas
+  const [customMin, setCustomMin] = useState(null) // null = calculado
+  const [adjust, setAdjust] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [myCount, setMyCount] = useState(0)
   useEffect(() => {
-    if (type === 'tv') setMinutes((episodes || 0) * d.runtime)
-  }, [episodes, type, d.runtime])
+    if (type !== 'tv') return
+    api.getTitleEntries([user.id], type, d.tmdb_id).then((r) => {
+      const c = r[0]?.episodes_watched || 0
+      setMyCount(c)
+      // sugere a próxima temporada que ainda não viu
+      const next = seasons.find((s) => seasonEnd(seasons, s.number) > c)
+      if (next) setPicked([next.number])
+    }).catch(() => {})
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const isTv = type === 'tv' && seasons.length > 0
+  const episodes = isTv ? seasons.filter((s) => picked.includes(s.number)).reduce((n, s) => n + s.episodes, 0) : 0
+  const autoMin = isTv ? episodes * d.runtime : d.runtime
+  const minutes = customMin ?? autoMin
+  const myDone = isTv ? seasonsDone(seasons, myCount) : 0
+  const toggle = (n) => { haptic(4); setPicked((p) => (p.includes(n) ? p.filter((x) => x !== n) : [...p, n])) }
+  const allPicked = isTv && picked.length === seasons.length
 
   async function submit(e) {
     e.preventDefault()
     if (!who.length) return notify('Escolha quem assistiu')
+    if (isTv && !picked.length) return notify('Escolha a temporada')
     setBusy(true)
     try {
       await ensureTitle(type, d.tmdb_id, d)
       await api.logSession({
         group_id: group?.id || null, media_type: type, tmdb_id: d.tmdb_id, watched_on: date,
-        minutes: Number(minutes), episodes: type === 'tv' ? Number(episodes) : 0, participants: who,
+        minutes: Math.max(1, Math.round(Number(minutes))), episodes, participants: who,
+        progress: isTv ? seasonEnd(seasons, Math.max(...picked)) : null,
       })
       haptic(14)
       notify(who.length > 1 ? 'Sessão juntos registrada' : 'Sessão registrada')
@@ -377,27 +413,54 @@ function LogSession({ d, type, onClose, onDone }) {
 
   return (
     <Modal title={`Assistimos ${d.title}`} onClose={onClose}>
-      <form className="form" onSubmit={submit}>
-        <label className="label">Quem assistiu?</label>
+      <form className="form log-form" onSubmit={submit}>
+        <label className="label first">Quem assistiu?</label>
         <div className="who-pick">
           {members.map((m) => {
             const on = who.includes(m.id)
             return (
-              <button type="button" key={m.id} className={`who-opt ${on ? 'on' : ''}`} onClick={() => setWho(on ? who.filter((x) => x !== m.id) : [...who, m.id])}>
+              <button type="button" key={m.id} className={`who-opt ${on ? 'on' : ''}`} onClick={() => { haptic(4); setWho(on ? who.filter((x) => x !== m.id) : [...who, m.id]) }}>
                 <Avatar p={m} size={44} />
-                <span>{m.id === user.id ? 'Eu' : m.username}</span>
+                <span>{m.id === user.id ? 'Eu' : memberById[m.id]?.username}</span>
               </button>
             )
           })}
         </div>
         <p className="muted small center">{who.length > 1 ? 'Conta como tempo juntos' : 'Conta como tempo sozinho(a)'}</p>
-        <div className="two">
-          <label>Data<input type="date" value={date} max={today()} onChange={(e) => setDate(e.target.value)} required /></label>
-          {type === 'tv' && <label>Episódios<input type="number" min="1" max="500" value={episodes} onChange={(e) => setEpisodes(e.target.value)} required /></label>}
-          <label>Minutos<input type="number" min="1" max="99999" value={minutes} onChange={(e) => setMinutes(e.target.value)} required /></label>
+
+        {isTv && (
+          <>
+            <div className="row-between">
+              <label className="label">Quais temporadas?</label>
+              <button type="button" className="link small" onClick={() => { haptic(4); setPicked(allPicked ? [] : seasons.map((s) => s.number)) }}>
+                {allPicked ? 'Limpar' : 'Série inteira'}
+              </button>
+            </div>
+            <div className="season-chips big">
+              {seasons.map((s) => (
+                <button type="button" key={s.number} className={`season-chip ${picked.includes(s.number) ? 'on' : ''} ${s.number <= myDone ? 'seen' : ''}`}
+                  aria-pressed={picked.includes(s.number)} onClick={() => toggle(s.number)}>
+                  <strong>T{s.number}</strong>
+                  <span>{s.episodes} ep.</span>
+                </button>
+              ))}
+            </div>
+            {myDone > 0 && <p className="muted small">Você já viu até a T{myDone}.</p>}
+          </>
+        )}
+
+        <div className="log-summary">
+          <span>{isTv ? (picked.length ? `${picked.length} ${picked.length === 1 ? 'temporada' : 'temporadas'} · ${episodes} episódios · ` : 'Nenhuma temporada · ') : ''}{fmtMinutes(minutes)}</span>
+          <button type="button" className="link small" onClick={() => { if (adjust) setCustomMin(null); setAdjust(!adjust) }}>{adjust ? 'Usar o tempo calculado' : 'Ajustar tempo'}</button>
         </div>
-        <button className="btn red block" disabled={busy}>{busy ? 'Salvando…' : 'Registrar'}</button>
-        <p className="muted small">Isso também atualiza a lista de cada pessoa (filme: assistido e mais uma vez; série: soma os episódios).</p>
+        {adjust && (
+          <label>Minutos assistidos
+            <input type="number" min="1" max="99999" value={Math.round(minutes)} onChange={(e) => setCustomMin(e.target.value === '' ? 0 : Number(e.target.value))} />
+            <span className="muted small">{isTv ? 'Use se as durações dos episódios forem bem diferentes.' : 'Use se pararam no meio ou viram uma versão estendida.'}</span>
+          </label>
+        )}
+        <label>Quando<input type="date" value={date} max={today()} onChange={(e) => setDate(e.target.value)} required /></label>
+        <button className="btn red block" disabled={busy || (isTv && !picked.length)}>{busy ? 'Salvando…' : 'Registrar'}</button>
       </form>
     </Modal>
   )

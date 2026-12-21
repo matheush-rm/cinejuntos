@@ -168,14 +168,17 @@ export function demoBackend() {
           .map(withTitle),
       ),
     async logSession(s) {
-      const row = { id: uid(), ...s, watched_on: s.watched_on || new Date().toISOString().slice(0, 10), created_by: meId(), created_at: new Date().toISOString() }
+      const total0 = title(s.media_type, s.tmdb_id)?.episodes
+      if (s.media_type === 'tv' && total0 && ((s.progress || 0) > total0 || (s.episodes || 0) > total0)) throw new Error(`Essa série tem só ${total0} episódios`)
+      const { progress: _p, ...rest } = s
+      const row = { id: uid(), ...rest, watched_on: s.watched_on || new Date().toISOString().slice(0, 10), created_by: meId(), created_at: new Date().toISOString() }
       db.sessions.push(row)
       const total = title(s.media_type, s.tmdb_id)?.episodes
       for (const u of s.participants) {
         if (s.media_type === 'movie') upsertEntry(u, s.media_type, s.tmdb_id, (e) => ({ status: 'assistido', times_watched: (e.times_watched || 0) + 1 }))
         else
           upsertEntry(u, s.media_type, s.tmdb_id, (e) => {
-            const ep = e.episodes_watched + (s.episodes || 0)
+            const ep = s.progress != null ? Math.max(e.episodes_watched, s.progress) : e.episodes_watched + (s.episodes || 0)
             const done = total && ep >= total
             return {
               episodes_watched: done ? total : ep,
