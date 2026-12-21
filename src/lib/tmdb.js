@@ -1,0 +1,90 @@
+import { TMDB_TOKEN } from './config'
+
+const BASE = 'https://api.themoviedb.org/3'
+export const img = (path, size = 'w342') => (path ? `https://image.tmdb.org/t/p/${size}${path}` : null)
+export const hasTmdb = () => Boolean(TMDB_TOKEN)
+
+const cache = new Map()
+function get(path, params = {}) {
+  const v4 = TMDB_TOKEN.startsWith('eyJ') // token de leitura (v4) ou chave v3
+  const q = new URLSearchParams({ language: 'pt-BR', ...params })
+  if (!v4) q.set('api_key', TMDB_TOKEN)
+  const url = `${BASE}${path}?${q}`
+  if (cache.has(url)) return cache.get(url)
+  const p = fetch(url, { headers: v4 ? { Authorization: `Bearer ${TMDB_TOKEN}` } : {} }).then(async (r) => {
+    if (!r.ok) throw new Error(`TMDB respondeu ${r.status}`)
+    return r.json()
+  })
+  cache.set(url, p)
+  p.catch(() => cache.delete(url))
+  return p
+}
+
+export function normalize(item, type) {
+  const media_type = item.media_type || type
+  const date = item.release_date || item.first_air_date || ''
+  return {
+    media_type,
+    tmdb_id: item.id,
+    title: item.title || item.name,
+    poster_path: item.poster_path,
+    backdrop_path: item.backdrop_path,
+    overview: item.overview,
+    year: date ? Number(date.slice(0, 4)) : null,
+    vote_average: item.vote_average,
+    genre_ids: item.genre_ids || (item.genres || []).map((g) => g.id),
+  }
+}
+
+const list = (data, type) =>
+  (data.results || []).filter((r) => (r.media_type || type) !== 'person').map((r) => normalize(r, type))
+
+export const trending = () => get('/trending/all/week').then((d) => list(d))
+export const popular = (type) => get(`/${type}/popular`).then((d) => list(d, type))
+export const topRated = (type) => get(`/${type}/top_rated`).then((d) => list(d, type))
+export const search = (query) => get('/search/multi', { query, include_adult: 'false' }).then((d) => list(d))
+export const recommendations = (type, id) =>
+  get(`/${type}/${id}/recommendations`).then(async (d) => {
+    const r = list(d, type)
+    return r.length ? r : list(await get(`/${type}/${id}/similar`), type)
+  })
+export const discover = (type, genreIds, page = 1) =>
+  get(`/discover/${type}`, {
+    with_genres: genreIds.join(','),
+    sort_by: 'popularity.desc',
+    'vote_count.gte': '150',
+    page: String(page),
+  }).then((d) => list(d, type))
+
+export const genres = (type) => get(`/genre/${type}/list`).then((d) => d.genres)
+
+export async function details(type, id) {
+  const d = await get(`/${type}/${id}`, { append_to_response: 'credits,videos,watch/providers' })
+  const base = normalize(d, type)
+  const trailer = (d.videos?.results || []).find((v) => v.site === 'YouTube' && v.type === 'Trailer')
+  const providers = d['watch/providers']?.results?.BR?.flatrate || []
+  return {
+    ...base,
+    genres: (d.genres || []).map((g) => g.name),
+    runtime: type === 'movie' ? d.runtime || 110 : d.episode_run_time?.[0] || d.last_episode_to_air?.runtime || 45,
+    episodes: type === 'tv' ? d.number_of_episodes || null : null,
+    seasons: type === 'tv' ? d.number_of_seasons : null,
+    tagline: d.tagline,
+    cast: (d.credits?.cast || []).slice(0, 12).map((c) => ({ name: c.name, character: c.character, profile_path: c.profile_path })),
+    trailer: trailer ? `https://www.youtube.com/watch?v=${trailer.key}` : null,
+    providers: providers.map((p) => ({ name: p.provider_name, logo: p.logo_path })),
+  }
+}
+
+// Linha salva no banco (cache) para listas e estatísticas
+export const toTitleRow = (d) => ({
+  media_type: d.media_type,
+  tmdb_id: d.tmdb_id,
+  title: d.title,
+  poster_path: d.poster_path,
+  backdrop_path: d.backdrop_path,
+  genres: d.genres,
+  runtime: d.runtime,
+  episodes: d.episodes,
+  year: d.year,
+})
