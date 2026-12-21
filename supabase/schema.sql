@@ -371,3 +371,19 @@ begin
       updated_at = now();
   end loop;
 end $$;
+
+-- Registro de erros do app (para diagnosticar telas que travam). Só grava; leitura só pelo painel.
+create table if not exists public.client_errors (
+  id bigint generated always as identity primary key,
+  user_id uuid default auth.uid() references auth.users(id) on delete set null,
+  message text not null check (char_length(message) <= 2000),
+  stack text check (char_length(stack) <= 8000),
+  url text check (char_length(url) <= 500),
+  user_agent text check (char_length(user_agent) <= 500),
+  created_at timestamptz not null default now()
+);
+alter table public.client_errors enable row level security;
+drop policy if exists "errors insert" on public.client_errors;
+create policy "errors insert" on public.client_errors for insert to authenticated with check (user_id = auth.uid());
+revoke all on public.client_errors from anon;
+grant insert on public.client_errors to authenticated;

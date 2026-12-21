@@ -115,6 +115,19 @@ function supabaseBackend() {
         }),
       ),
     deleteSession: async (id) => ok(await sb.from('sessions').delete().eq('id', id)),
+
+    // Nunca lança: registrar erro não pode causar outro erro
+    async reportError(e) {
+      try {
+        if (!me) return
+        await sb.from('client_errors').insert({
+          message: String(e.message || e).slice(0, 2000),
+          stack: String(e.stack || '').slice(0, 8000),
+          url: location.pathname.slice(0, 500),
+          user_agent: navigator.userAgent.slice(0, 500),
+        })
+      } catch { /* ignora */ }
+    },
   }
 }
 

@@ -15,7 +15,9 @@ export default function Suggest() {
   const [seed, setSeed] = useState(null)
   const [q, setQ] = useState('')
   const found = useAsync(() => (q.trim().length > 1 ? tmdb.search(q.trim()) : []), [q])
-  useEffect(() => setPicked([]), [type])
+  useEffect(() => {
+    setPicked([])
+  }, [type])
 
   const seen = new Set((entries.data || []).filter((e) => e.status !== 'quero_ver').map((e) => `${e.media_type}:${e.tmdb_id}`))
   const fresh = (list) => (list || []).filter((r) => !seen.has(`${r.media_type}:${r.tmdb_id}`))

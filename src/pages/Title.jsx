@@ -30,7 +30,10 @@ export default function Title() {
     setDraft(mine ? { ...mine } : null)
   }, [mine?.updated_at, mine?.status, mine?.episodes_watched]) // eslint-disable-line
 
-  useEffect(() => window.scrollTo(0, 0), [type, tmdbId])
+  // Chaves: no Chrome novo scrollTo devolve uma Promise, e o React trataria isso como função de limpeza
+  useEffect(() => {
+    window.scrollTo(0, 0)
+  }, [type, tmdbId])
 
   const d = info.data
   if (info.error) return <p className="page err">Erro ao carregar: {info.error.message}</p>

@@ -186,6 +186,9 @@ export function demoBackend() {
       save()
       return delay(row)
     },
+    async reportError(e) {
+      console.error('[demo] erro registrado:', e)
+    },
     async deleteSession(id) {
       const s = db.sessions.find((x) => x.id === id)
       if (s?.media_type === 'movie')
