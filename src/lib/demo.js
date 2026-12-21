@@ -32,7 +32,7 @@ export function demoBackend() {
   const upsertEntry = (user_id, media_type, tmdb_id, patch) => {
     let e = db.entries.find((x) => x.user_id === user_id && x.media_type === media_type && x.tmdb_id === tmdb_id)
     if (!e) {
-      e = { user_id, media_type, tmdb_id, status: 'quero_ver', score: null, review: null, episodes_watched: 0, favorite: false }
+      e = { user_id, media_type, tmdb_id, status: 'quero_ver', score: null, review: null, episodes_watched: 0, times_watched: 0, favorite: false }
       db.entries.push(e)
     }
     Object.assign(e, typeof patch === 'function' ? patch(e) : patch, { updated_at: new Date().toISOString() })
@@ -137,6 +137,17 @@ export function demoBackend() {
       save()
     },
 
+    async setEntries(media_type, tmdb_id, status, users) {
+      const total = title(media_type, tmdb_id)?.episodes
+      for (const u of users)
+        upsertEntry(u, media_type, tmdb_id, (e) => ({
+          status: e.status === 'assistido' && status === 'quero_ver' ? e.status : status,
+          episodes_watched: Math.max(e.episodes_watched, status === 'assistido' && media_type === 'tv' ? total || 0 : 0),
+          times_watched: Math.max(e.times_watched || 0, status === 'assistido' ? 1 : 0),
+        }))
+      save()
+    },
+
     getWatchlist: async (gid) =>
       delay(db.watchlist.filter((w) => w.group_id === gid).sort((a, b) => b.added_at.localeCompare(a.added_at)).map(withTitle)),
     async addToWatchlist(group_id, media_type, tmdb_id) {
@@ -161,7 +172,7 @@ export function demoBackend() {
       db.sessions.push(row)
       const total = title(s.media_type, s.tmdb_id)?.episodes
       for (const u of s.participants) {
-        if (s.media_type === 'movie') upsertEntry(u, s.media_type, s.tmdb_id, { status: 'assistido' })
+        if (s.media_type === 'movie') upsertEntry(u, s.media_type, s.tmdb_id, (e) => ({ status: 'assistido', times_watched: (e.times_watched || 0) + 1 }))
         else
           upsertEntry(u, s.media_type, s.tmdb_id, (e) => {
             const ep = e.episodes_watched + (s.episodes || 0)
@@ -176,6 +187,10 @@ export function demoBackend() {
       return delay(row)
     },
     async deleteSession(id) {
+      const s = db.sessions.find((x) => x.id === id)
+      if (s?.media_type === 'movie')
+        for (const e of db.entries)
+          if (e.media_type === s.media_type && e.tmdb_id === s.tmdb_id && s.participants.includes(e.user_id)) e.times_watched = Math.max(0, (e.times_watched || 0) - 1)
       db.sessions = db.sessions.filter((s) => s.id !== id)
       save()
     },

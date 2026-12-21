@@ -21,7 +21,7 @@ export default function MyList() {
   const mineByKey = Object.fromEntries((all.data || []).filter((e) => e.user_id === user.id).map((e) => [`${e.media_type}:${e.tmdb_id}`, e]))
   let shown = entries.filter((e) => (status === 'todos' || e.status === status) && (kind === 'all' || e.media_type === kind))
   shown = [...shown].sort((a, b) =>
-    sort === 'score' ? (b.score || 0) - (a.score || 0) : sort === 'title' ? (a.titles?.title || '').localeCompare(b.titles?.title || '') : 0,
+    sort === 'score' ? (b.score || 0) - (a.score || 0) : sort === 'times' ? (b.times_watched || 0) - (a.times_watched || 0) : sort === 'title' ? (a.titles?.title || '').localeCompare(b.titles?.title || '') : 0,
   )
 
   return (
@@ -36,7 +36,10 @@ export default function MyList() {
           ))}
         </div>
       )}
-      <h1 className="section-title">{who === user.id ? 'Minha lista' : `Lista de ${memberById[who].username}`}</h1>
+      <div className="row-between">
+        <h1 className="section-title">{who === user.id ? 'Minha lista' : `Lista de ${memberById[who].username}`}</h1>
+        <Link to="/importar" className="btn small gray">⇪ Importar lista</Link>
+      </div>
 
       <div className="summary">
         <div><strong>{sum.total}</strong><span>títulos</span></div>
@@ -60,7 +63,7 @@ export default function MyList() {
           <option value="all">Filmes e séries</option><option value="movie">Filmes</option><option value="tv">Séries</option>
         </select>
         <select value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Ordenar">
-          <option value="recent">Mais recentes</option><option value="score">Maior nota</option><option value="title">A–Z</option>
+          <option value="recent">Mais recentes</option><option value="score">Maior nota</option><option value="times">Mais vezes</option><option value="title">A–Z</option>
         </select>
       </div>
 
@@ -81,6 +84,7 @@ export default function MyList() {
                     <div className="list-meta">
                       <StatusPill s={e.status} />
                       {e.media_type === 'tv' && <span className="small">{e.episodes_watched}/{t.episodes || '?'} ep.</span>}
+                      {e.times_watched > 1 && <span className="small rewatch">🔁 {e.times_watched}x</span>}
                       {who !== user.id && mineE?.score && <span className="small muted">sua nota: {mineE.score}</span>}
                     </div>
                     {e.review && <p className="list-review">“{e.review}”</p>}

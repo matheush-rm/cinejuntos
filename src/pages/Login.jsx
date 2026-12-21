@@ -1,9 +1,11 @@
 import { useState } from 'react'
 import { api } from '../lib/api'
 import { DEMO } from '../lib/config'
+import { useApp } from '../lib/store'
 
 export default function Login() {
-  const [mode, setMode] = useState('entrar')
+  const { invite } = useApp()
+  const [mode, setMode] = useState(invite ? 'criar' : 'entrar')
   const [form, setForm] = useState({ email: '', password: '', username: '' })
   const [msg, setMsg] = useState(null)
   const [busy, setBusy] = useState(false)
@@ -32,7 +34,9 @@ export default function Login() {
       <header className="login-top"><span className="logo">CINE<span>JUNTOS</span></span></header>
       <form className="login-card" onSubmit={submit}>
         <h1>{mode === 'entrar' ? 'Entrar' : 'Criar conta'}</h1>
-        <p className="muted small">A lista de filmes e séries de vocês, juntos.</p>
+        {invite
+          ? <p className="ok small">Você foi convidado(a) para um grupo! Crie sua conta (ou entre) e já cai direto nele.</p>
+          : <p className="muted small">A lista de filmes e séries de vocês, juntos.</p>}
         {mode === 'criar' && (
           <input placeholder="Como quer ser chamado(a)" value={form.username} onChange={set('username')} required maxLength={30} />
         )}

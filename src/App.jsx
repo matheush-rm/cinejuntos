@@ -10,6 +10,7 @@ import MyList from './pages/MyList'
 import Suggest from './pages/Suggest'
 import Group from './pages/Group'
 import Profiles from './pages/Profiles'
+import Import from './pages/Import'
 
 function Shell() {
   const { user, profile } = useApp()
@@ -28,6 +29,8 @@ function Shell() {
           <Route path="/sugestoes" element={<Suggest />} />
           <Route path="/grupo" element={<Group />} />
           <Route path="/perfis" element={<Profiles />} />
+          <Route path="/importar" element={<Import />} />
+          <Route path="/entrar/:code" element={<Navigate to="/grupo" replace />} />
           <Route path="*" element={<Navigate to="/" />} />
         </Routes>
       </main>

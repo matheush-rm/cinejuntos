@@ -134,7 +134,18 @@ export function groupInsights(members, entries) {
       compat.push({ a, b, value: Math.round(value * 100), shared: all.filter((t) => t.seenBy.includes(a) && t.seenBy.includes(b)).length })
     }
 
-  return { profiles, groupProfile, common, seenByAll, wantByAll, bestRated, disagreements, compat }
+  // Mais revistos: soma das vezes de todo mundo
+  const rewatched = Object.values(
+    entries.reduce((acc, e) => {
+      if ((e.times_watched || 0) < 2) return acc
+      const k = key(e)
+      acc[k] ||= { key: k, titles: e.titles, media_type: e.media_type, tmdb_id: e.tmdb_id, times: 0 }
+      acc[k].times += e.times_watched
+      return acc
+    }, {}),
+  ).sort((a, b) => b.times - a.times).slice(0, 12)
+
+  return { profiles, groupProfile, common, seenByAll, wantByAll, bestRated, disagreements, compat, rewatched }
 }
 
 export function listSummary(entries) {
@@ -148,7 +159,7 @@ export function listSummary(entries) {
     }
     const t = e.titles
     if (!t) continue
-    if (e.media_type === 'movie' && e.status === 'assistido') minutes += t.runtime || 0
+    if (e.media_type === 'movie' && e.status === 'assistido') minutes += (t.runtime || 0) * Math.max(1, e.times_watched || 0)
     if (e.media_type === 'tv') minutes += (e.episodes_watched || 0) * (t.runtime || 0)
   }
   return { counts, mean: scoreN ? scoreSum / scoreN : null, minutes, total: entries.length }

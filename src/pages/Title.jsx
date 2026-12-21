@@ -39,7 +39,7 @@ export default function Title() {
   async function save(patch, msg) {
     try {
       await ensureTitle(type, tmdbId, d)
-      const base = draft || { media_type: type, tmdb_id: tmdbId, status: 'quero_ver', episodes_watched: 0, favorite: false }
+      const base = draft || { media_type: type, tmdb_id: tmdbId, status: 'quero_ver', episodes_watched: 0, times_watched: 0, favorite: false }
       const next = { ...base, ...patch }
       const { user_id: _u, titles: _t, updated_at: _a, ...row } = next
       await api.saveEntry(row)
@@ -114,7 +114,7 @@ export default function Title() {
           <div className="chips wrap">
             {STATUS_ORDER.map((s) => (
               <button key={s} className={`chip ${draft?.status === s ? 'on' : ''}`} style={{ '--c': STATUS[s].color }}
-                onClick={() => save({ status: s, ...(s === 'assistido' && type === 'tv' && d.episodes ? { episodes_watched: d.episodes } : {}) }, `Marcado como ${STATUS[s].label.toLowerCase()}`)}>
+                onClick={() => save({ status: s, ...(s === 'assistido' ? { times_watched: Math.max(1, draft?.times_watched || 0) } : {}), ...(s === 'assistido' && type === 'tv' && d.episodes ? { episodes_watched: d.episodes } : {}) }, `Marcado como ${STATUS[s].label.toLowerCase()}`)}>
                 {STATUS[s].label}
               </button>
             ))}
@@ -131,6 +131,16 @@ export default function Title() {
                 }}>+1</button>
               </div>
               {d.episodes > 0 && <div className="bar"><i style={{ width: `${Math.min(100, ((draft.episodes_watched || 0) / d.episodes) * 100)}%` }} /></div>}
+            </div>
+          )}
+
+          {draft && (draft.status === 'assistido' || draft.times_watched > 0) && (
+            <div className="progress-row">
+              <span>Vezes que assisti: <strong>{draft.times_watched || 0}</strong>{draft.times_watched > 1 ? ' 🔁' : ''}</span>
+              <div>
+                <button className="btn small gray" aria-label="Uma vez a menos" onClick={() => save({ times_watched: Math.max(0, (draft.times_watched || 0) - 1) })}>−</button>
+                <button className="btn small gray" aria-label="Mais uma vez" onClick={() => save({ times_watched: (draft.times_watched || 0) + 1, status: 'assistido' }, 'Mais uma vez! 🔁')}>+1</button>
+              </div>
             </div>
           )}
 
@@ -177,6 +187,7 @@ export default function Title() {
                     {e.favorite && <span className="fav">♥</span>}
                   </div>
                   {e.media_type === 'tv' && e.episodes_watched > 0 && <div className="muted small">{e.episodes_watched} episódios</div>}
+                  {e.times_watched > 1 && <div className="muted small">viu {e.times_watched} vezes 🔁</div>}
                   {e.review && <p>{e.review}</p>}
                 </div>
               </div>
@@ -275,7 +286,7 @@ function LogSession({ d, type, onClose, onDone }) {
           <label>Minutos<input type="number" min="1" max="99999" value={minutes} onChange={(e) => setMinutes(e.target.value)} required /></label>
         </div>
         <button className="btn red block" disabled={busy}>{busy ? 'Salvando…' : 'Registrar'}</button>
-        <p className="muted small">Isso também atualiza a lista de cada pessoa (filme → assistido, série → soma episódios).</p>
+        <p className="muted small">Isso também atualiza a lista de cada pessoa (filme → assistido e +1 vez, série → soma episódios).</p>
       </form>
     </Modal>
   )

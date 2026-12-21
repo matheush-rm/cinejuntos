@@ -265,3 +265,109 @@ revoke execute on function public.is_member(uuid) from anon, public;
 revoke execute on function public.shares_group(uuid) from anon, public;
 grant execute on function public.is_member(uuid) to authenticated;
 grant execute on function public.shares_group(uuid) to authenticated;
+
+-- Importação em lote: marca um título na lista de várias pessoas do grupo
+create or replace function public.set_entries(
+  p_media_type text, p_tmdb_id int, p_status text, p_users uuid[]
+) returns void language plpgsql security definer set search_path = public as $$
+declare u uuid; total int;
+begin
+  if auth.uid() is null then raise exception 'not authenticated'; end if;
+  select episodes into total from titles where media_type = p_media_type and tmdb_id = p_tmdb_id;
+  foreach u in array p_users loop
+    if not shares_group(u) then raise exception 'Pessoa fora dos seus grupos'; end if;
+    insert into entries (user_id, media_type, tmdb_id, status, episodes_watched)
+    values (u, p_media_type, p_tmdb_id, p_status,
+            case when p_status = 'assistido' and p_media_type = 'tv' then coalesce(total, 0) else 0 end)
+    on conflict (user_id, media_type, tmdb_id) do update set
+      -- nunca rebaixa "assistido" para "quero ver"
+      status = case when entries.status = 'assistido' and excluded.status = 'quero_ver' then entries.status else excluded.status end,
+      episodes_watched = greatest(entries.episodes_watched, excluded.episodes_watched),
+      updated_at = now();
+  end loop;
+end $$;
+revoke execute on function public.set_entries(text, int, text, uuid[]) from anon, public;
+grant execute on function public.set_entries(text, int, text, uuid[]) to authenticated;
+
+-- Revisões: quantas vezes cada pessoa assistiu (ex.: Mulan 10x)
+alter table public.entries add column if not exists times_watched integer not null default 0 check (times_watched >= 0);
+update public.entries set times_watched = 1 where status = 'assistido' and times_watched = 0;
+
+create or replace function public.log_session(
+  p_group uuid, p_media_type text, p_tmdb_id int, p_watched_on date,
+  p_minutes int, p_episodes int, p_participants uuid[]
+) returns public.sessions language plpgsql security definer set search_path = public as $$
+declare s sessions; u uuid; total int;
+begin
+  if auth.uid() is null then raise exception 'not authenticated'; end if;
+  foreach u in array p_participants loop
+    if not shares_group(u) then raise exception 'Participante fora dos seus grupos'; end if;
+  end loop;
+  if p_group is not null and not is_member(p_group) then raise exception 'Grupo inválido'; end if;
+
+  insert into sessions (group_id, media_type, tmdb_id, watched_on, minutes, episodes, participants, created_by)
+  values (p_group, p_media_type, p_tmdb_id, coalesce(p_watched_on, current_date), p_minutes,
+          coalesce(p_episodes, 0), p_participants, auth.uid())
+  returning * into s;
+
+  select episodes into total from titles where media_type = p_media_type and tmdb_id = p_tmdb_id;
+
+  foreach u in array p_participants loop
+    if p_media_type = 'movie' then
+      -- cada sessão de filme conta mais uma vez assistida
+      insert into entries (user_id, media_type, tmdb_id, status, times_watched)
+      values (u, p_media_type, p_tmdb_id, 'assistido', 1)
+      on conflict (user_id, media_type, tmdb_id)
+      do update set status = 'assistido', times_watched = entries.times_watched + 1, updated_at = now();
+    else
+      insert into entries (user_id, media_type, tmdb_id, status, episodes_watched)
+      values (u, p_media_type, p_tmdb_id, 'assistindo', coalesce(p_episodes, 0))
+      on conflict (user_id, media_type, tmdb_id)
+      do update set episodes_watched = entries.episodes_watched + coalesce(p_episodes, 0),
+                    status = case when entries.status in ('quero_ver','pausado') then 'assistindo' else entries.status end,
+                    updated_at = now();
+      if total is not null and total > 0 then
+        update entries set status = 'assistido', episodes_watched = least(episodes_watched, total),
+                           times_watched = greatest(times_watched, 1)
+        where user_id = u and media_type = p_media_type and tmdb_id = p_tmdb_id and episodes_watched >= total;
+      end if;
+    end if;
+  end loop;
+  return s;
+end $$;
+
+-- Apagar uma sessão de filme desfaz a contagem dela
+create or replace function public.undo_session_count()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if old.media_type = 'movie' then
+    update entries set times_watched = greatest(times_watched - 1, 0), updated_at = now()
+    where media_type = old.media_type and tmdb_id = old.tmdb_id and user_id = any(old.participants);
+  end if;
+  return old;
+end $$;
+revoke execute on function public.undo_session_count() from anon, authenticated, public;
+drop trigger if exists on_session_deleted on public.sessions;
+create trigger on_session_deleted after delete on public.sessions
+  for each row execute function public.undo_session_count();
+
+create or replace function public.set_entries(
+  p_media_type text, p_tmdb_id int, p_status text, p_users uuid[]
+) returns void language plpgsql security definer set search_path = public as $$
+declare u uuid; total int;
+begin
+  if auth.uid() is null then raise exception 'not authenticated'; end if;
+  select episodes into total from titles where media_type = p_media_type and tmdb_id = p_tmdb_id;
+  foreach u in array p_users loop
+    if not shares_group(u) then raise exception 'Pessoa fora dos seus grupos'; end if;
+    insert into entries (user_id, media_type, tmdb_id, status, episodes_watched, times_watched)
+    values (u, p_media_type, p_tmdb_id, p_status,
+            case when p_status = 'assistido' and p_media_type = 'tv' then coalesce(total, 0) else 0 end,
+            case when p_status = 'assistido' then 1 else 0 end)
+    on conflict (user_id, media_type, tmdb_id) do update set
+      status = case when entries.status = 'assistido' and excluded.status = 'quero_ver' then entries.status else excluded.status end,
+      episodes_watched = greatest(entries.episodes_watched, excluded.episodes_watched),
+      times_watched = greatest(entries.times_watched, excluded.times_watched),
+      updated_at = now();
+  end loop;
+end $$;

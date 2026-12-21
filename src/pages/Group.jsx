@@ -6,7 +6,7 @@ import { Avatar, Poster, Row, Score, Spinner } from '../components/ui'
 import { KINDS } from './Profiles'
 
 export default function Group() {
-  const { user, group, members, memberIds, memberById, notify, refresh, selectGroup } = useApp()
+  const { user, group, groups, members, memberIds, memberById, notify, refresh, selectGroup } = useApp()
   const sessions = useAsync(() => api.getSessions(memberIds), [memberIds.join()])
   const entries = useAsync(() => api.getEntries(memberIds), [memberIds.join()])
 
@@ -28,8 +28,9 @@ export default function Group() {
   const isCouple = members.length === 2
 
   async function share() {
-    const text = `Entra no nosso grupo "${group.name}" no CineJuntos! Código: ${group.invite_code}\n${location.origin}`
-    if (navigator.share) navigator.share({ text }).catch(() => {})
+    const link = `${location.origin}/entrar/${group.invite_code}`
+    const text = `Entra no nosso grupo "${group.name}" no CineJuntos! 🍿\n${link}`
+    if (navigator.share) navigator.share({ title: 'CineJuntos', text }).catch(() => {})
     else {
       await navigator.clipboard?.writeText(text)
       notify('Convite copiado!')
@@ -44,6 +45,14 @@ export default function Group() {
 
   return (
     <div className="page group">
+      {groups.length > 1 && (
+        <div className="chips scroll">
+          {groups.map((g) => (
+            <button key={g.id} className={`chip ${g.id === group.id ? 'on' : ''}`} onClick={() => selectGroup(g.id)}>{KINDS[g.kind]?.split(' ')[0]} {g.name}</button>
+          ))}
+          <Link to="/perfis" className="chip">+ Grupo</Link>
+        </div>
+      )}
       <div className="group-head">
         <div>
           <span className="eyebrow">{KINDS[group.kind]}</span>
@@ -52,7 +61,7 @@ export default function Group() {
         <button className="invite" onClick={share}>
           <span className="muted small">Código de convite</span>
           <strong>{group.invite_code}</strong>
-          <span className="small">Compartilhar ↗</span>
+          <span className="small">Enviar link ↗</span>
         </button>
       </div>
       <div className="member-row">
@@ -155,6 +164,10 @@ export default function Group() {
         <Row title="Mais bem avaliados pelo grupo" items={ins.bestRated}
           render={(it) => <Poster key={it.key} item={it} badge={<span className="badge"><Score value={it.avg} /></span>} />} />
       )}
+      {ins.rewatched.length > 0 && (
+        <Row title="Mais revistos 🔁" items={ins.rewatched}
+          render={(it) => <Poster key={it.key} item={it} badge={<span className="badge">{it.times}x</span>} />} />
+      )}
       {ins.seenByAll.length > 0 && <Row title={members.length > 2 ? 'Todo mundo já viu' : 'Vocês dois já viram'} items={ins.seenByAll} render={(it) => <Poster key={it.key} item={it} />} />}
       {ins.wantByAll.length > 0 && <Row title="Todo mundo quer ver 👀" items={ins.wantByAll} render={(it) => <Poster key={it.key} item={it} />} />}
 
@@ -185,6 +198,7 @@ export default function Group() {
       </section>
 
       <div className="center pad">
+        <Link to="/importar" className="btn gray small">⇪ Importar lista de filmes</Link>{' '}
         <button className="btn ghost small" onClick={leave}>Sair do grupo</button>
       </div>
     </div>

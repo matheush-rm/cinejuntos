@@ -12,6 +12,15 @@ export function AppProvider({ children }) {
   const [toast, setToast] = useState(null)
   const toastTimer = useRef()
 
+  // Link de convite: /entrar/CODIGO guarda o código até a pessoa estar logada
+  const [invite, setInvite] = useState(() => {
+    const m = location.pathname.match(/^\/entrar\/([A-Za-z0-9]{4,12})\/?$/)
+    if (m) {
+      localStorage.setItem('cj-invite', m[1].toUpperCase())
+    }
+    return localStorage.getItem('cj-invite')
+  })
+
   useEffect(() => {
     api.currentUser().then(setUser)
     return api.onAuthChange(setUser)
@@ -32,6 +41,20 @@ export function AppProvider({ children }) {
     }
   }, [user, refresh])
 
+  useEffect(() => {
+    if (!user || !profile || !invite) return
+    localStorage.removeItem('cj-invite')
+    setInvite(null)
+    api
+      .joinGroup(invite)
+      .then(async (g) => {
+        await refresh()
+        selectGroup(g.id)
+        notify(`Você entrou em “${g.name}” 🎉`)
+      })
+      .catch((e) => notify(e.message))
+  }, [user, profile, invite]) // eslint-disable-line react-hooks/exhaustive-deps
+
   const selectGroup = (id) => {
     setActiveId(id)
     if (id) localStorage.setItem('cj-group', id)
@@ -50,7 +73,7 @@ export function AppProvider({ children }) {
   const memberById = Object.fromEntries(members.map((m) => [m.id, m]))
 
   return (
-    <Ctx.Provider value={{ user, profile, groups, group, members, memberIds, memberById, refresh, selectGroup, notify, setProfile }}>
+    <Ctx.Provider value={{ user, profile, groups, group, members, memberIds, memberById, refresh, selectGroup, notify, setProfile, invite }}>
       {children}
       {toast && <div className="toast">{toast}</div>}
     </Ctx.Provider>

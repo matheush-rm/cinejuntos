@@ -83,6 +83,9 @@ function supabaseBackend() {
     deleteEntry: async (media_type, tmdb_id) =>
       ok(await sb.from('entries').delete().match({ user_id: me.id, media_type, tmdb_id })),
 
+    setEntries: async (media_type, tmdb_id, status, users) =>
+      ok(await sb.rpc('set_entries', { p_media_type: media_type, p_tmdb_id: tmdb_id, p_status: status, p_users: users })),
+
     getWatchlist: async (groupId) =>
       ok(await sb.from('watchlist').select('*, titles(*)').eq('group_id', groupId).order('added_at', { ascending: false })),
     addToWatchlist: async (groupId, media_type, tmdb_id) =>

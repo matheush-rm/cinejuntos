@@ -88,3 +88,11 @@ export const toTitleRow = (d) => ({
   episodes: d.episodes,
   year: d.year,
 })
+
+// Busca por tipo, com ano opcional (se não achar com o ano, tenta sem)
+export async function searchTyped(type, query, year) {
+  const yearKey = type === 'movie' ? 'primary_release_year' : 'first_air_date_year'
+  const run = (y) => get(`/search/${type}`, { query, include_adult: 'false', ...(y ? { [yearKey]: String(y) } : {}) }).then((d) => list(d, type))
+  const r = year ? await run(year) : []
+  return r.length ? r : run(null)
+}
