@@ -65,8 +65,8 @@ export function More({ list }) {
 }
 
 // Cópia de uma capa nas pontas da fileira: só para os olhos e o mouse, fora do teclado e do leitor de tela
-const Clone = ({ side, children }) => (
-  <div className={`clone ${side}`} aria-hidden="true" ref={(el) => el?.querySelectorAll('a, button').forEach((x) => { x.tabIndex = -1 })}>
+const Clone = ({ side, wide, children }) => (
+  <div className={`slot clone ${side} ${wide ? 'wide' : ''}`} aria-hidden="true" ref={(el) => el?.querySelectorAll('a, button').forEach((x) => { x.tabIndex = -1 })}>
     {children}
   </div>
 )
@@ -76,7 +76,7 @@ export function Row({ title, items, loading, wide, render, empty, action, id }) 
   const { track, clones, moved, slide } = useCarousel(id, count)
 
   if (!loading && !count && !empty) return null
-  const card = (it, i) => (render ? render(it, i) : <Poster key={`${it.media_type}${it.tmdb_id}`} item={it} wide={wide} />)
+  const card = (it, i) => (render ? render(it, i) : <Poster item={it} wide={wide} />)
   return (
     <section className="row">
       <div className="row-head">
@@ -87,9 +87,9 @@ export function Row({ title, items, loading, wide, render, empty, action, id }) 
         <div className={`row-scroll ${moved ? '' : 'fresh'}`} {...track}>
           {loading && Array.from({ length: 6 }, (_, i) => <div key={i} className={`poster skeleton ${wide ? 'wide' : ''}`} />)}
           {!loading && !count && <div className="muted pad">{empty}</div>}
-          {clones > 0 && items.slice(-clones).map((it, i) => <Clone key={`antes${i}`} side="before">{card(it, count - clones + i)}</Clone>)}
-          {count > 0 && items.map(card)}
-          {clones > 0 && items.slice(0, clones).map((it, i) => <Clone key={`depois${i}`} side="after">{card(it, i)}</Clone>)}
+          {clones > 0 && items.slice(-clones).map((it, i) => <Clone key={`antes${i}`} side="before" wide={wide}>{card(it, count - clones + i)}</Clone>)}
+          {count > 0 && items.map((it, i) => <div key={`${it.media_type}${it.tmdb_id}`} className={`slot ${wide ? 'wide' : ''}`}>{card(it, i)}</div>)}
+          {clones > 0 && items.slice(0, clones).map((it, i) => <Clone key={`depois${i}`} side="after" wide={wide}>{card(it, i)}</Clone>)}
         </div>
         {clones > 0 && moved && <button className="row-arrow left" aria-label={`Voltar em ${title}`} onClick={() => slide(-1)}><Icon name="chevronRight" size={36} /></button>}
         {clones > 0 && <button className="row-arrow right" aria-label={`Ver mais em ${title}`} onClick={() => slide(1)}><Icon name="chevronRight" size={36} /></button>}

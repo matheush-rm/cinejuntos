@@ -18,7 +18,7 @@ export function useCarousel(id, count) {
 
   const measure = useCallback(() => {
     const el = track.current
-    const cards = el.querySelectorAll('.poster')
+    const cards = el.querySelectorAll('.slot')
     const css = getComputedStyle(el)
     const gap = parseFloat(css.columnGap) || 0
     const n = cards.length
