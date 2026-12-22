@@ -642,6 +642,7 @@ input:focus-visible, textarea:focus-visible, select:focus-visible { outline: non
 /* Cobre a área toda e corta as bordas, onde o YouTube mostra o nome do vídeo.
    No cartão pequeno (--k) o vídeo é desenhado maior e reduzido, para esse nome também ficar de fora. */
 .trailer-bg.small { --k: 3; }
+@media (max-width: 599px) { .title-hero .trailer-bg { --k: 2; } }
 .trailer-fit { position: absolute; left: 50%; top: 50%; width: calc(max(100cqw, 177.78cqh) * 1.35 * var(--k)); aspect-ratio: 16/9; transform: translate(-50%, -50%) scale(calc(1 / var(--k))); }
 .trailer-fit iframe, .watch-video iframe { display: block; width: 100%; height: 100%; border: 0; }
 .mute-btn { position: absolute; right: var(--gut); bottom: 8%; z-index: 3; animation: fade .3s ease; }
@@ -668,6 +669,9 @@ input:focus-visible, textarea:focus-visible, select:focus-visible { outline: non
 .watch { position: fixed; inset: 0; z-index: 150; background: #000; color: #fff; overflow: hidden; -webkit-user-select: none; user-select: none; }
 .watch.idle { cursor: none; }
 .watch-video, .watch-shield { position: absolute; inset: 0; }
+/* Mais alto que a tela: o nome e os botões do YouTube ficam nas pontas, fora da vista, e o vídeo aparece inteiro no meio */
+.watch-video { container-type: size; }
+.watch-video iframe { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(100cqw, 177.78cqh); height: calc(100cqh + 240px); }
 .watch-loading { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }
 .watch-ui { transition: opacity .3s ease; }
 .watch.idle .watch-ui { opacity: 0; pointer-events: none; }

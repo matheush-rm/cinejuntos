@@ -182,7 +182,7 @@ export default function Watch() {
             else setIdle(true)
           }} />
       )}
-      {!problem && !blocked && (state === null || state === -1 || state === YT_STATE.BUFFERING) && <div className="watch-loading"><Spinner /></div>}
+      {!problem && !blocked && state === null && !duration && <div className="watch-loading"><Spinner /></div>}
 
       {still && (
         <div className="watch-end" style={{ backgroundImage: d?.backdrop_path ? `url(${tmdb.img(d.backdrop_path, 'w1280')})` : undefined }}>
