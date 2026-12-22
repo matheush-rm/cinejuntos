@@ -20,6 +20,7 @@ Lista de filmes e séries para casais e grupos de amigos, estilo MyAnimeList com
 - Estatísticas: gêneros mais assistidos por pessoa, gêneros em comum, compatibilidade (%), títulos que todos já viram e que todos querem ver, mais bem avaliados e "maiores tretas" (onde as notas mais discordam)
 - Sugestões: para o grupo (baseadas no gosto de vocês), a partir de um título, por tema/gênero. O que já foi visto fica de fora
 - Modo claro e escuro: segue o aparelho por padrão e dá para trocar em **Perfis → Aparência**
+- Trailers dentro do app: tocam sozinhos (sem som) no destaque do Início, na página do título e ao parar o mouse em cima de uma capa, e têm uma tela própria com controles
 - Dados de filmes do [TMDB](https://www.themoviedb.org), em português
 
 **Tudo grátis:** Supabase (banco Postgres + login, plano free), TMDB (API gratuita) e Vercel, Netlify ou Cloudflare Pages (hospedagem).
@@ -83,5 +84,5 @@ src/lib/api.js         acesso ao Supabase
 src/lib/demo.js        backend local do modo demo
 src/lib/stats.js       cálculos de tempo, gêneros, compatibilidade
 src/lib/theme.js       modo claro, escuro ou automático
-src/pages/             telas (Início, Buscar, Título, Lista, Sugestões, Grupo, Perfis)
+src/pages/             telas (Início, Buscar, Título, Trailer, Lista, Sugestões, Grupo, Perfis)
 ```

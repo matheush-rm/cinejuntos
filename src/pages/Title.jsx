@@ -7,6 +7,7 @@ import { usePaged } from '../lib/paged'
 import { STATUS, STATUS_ORDER, fmtMinutes, seasonEnd, seasonsDone } from '../lib/stats'
 import { Avatar, Modal, More, Score, Spinner, StatusPill } from '../components/ui'
 import Icon from '../components/Icon'
+import { TrailerBackdrop } from '../components/Trailer'
 import Segmented from '../components/Segmented'
 import { FadeImg, Ticker, haptic } from '../lib/motion'
 
@@ -130,6 +131,7 @@ export default function Title() {
     <div className="title-page">
       <section className="title-hero">
         <div className="title-hero-img" style={{ backgroundImage: d.backdrop_path ? `url(${tmdb.img(d.backdrop_path, 'original')})` : undefined }}>
+          <TrailerBackdrop videoKey={d.trailer?.key} paused={logging} />
           <div className="hero-shade" />
         </div>
         <button className="back round-btn" onClick={() => nav(-1)} aria-label="Voltar"><Icon name="back" /></button>
@@ -150,7 +152,7 @@ export default function Title() {
               </span>
             </button>
             <button className="round-btn" onClick={share} aria-label="Compartilhar" data-tip="Compartilhar"><Icon name="share" /></button>
-            {d.trailer && <a className="btn gray trailer" href={d.trailer} target="_blank" rel="noreferrer">Trailer</a>}
+            {d.trailer && <Link className="btn gray trailer" to={`/trailer/${type}/${tmdbId}`}><Icon name="play" size={20} /> Trailer</Link>}
           </div>
         </div>
       </section>

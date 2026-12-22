@@ -15,6 +15,7 @@ import Suggest from './pages/Suggest'
 import Group from './pages/Group'
 import Profiles from './pages/Profiles'
 import Import from './pages/Import'
+import Watch from './pages/Watch'
 
 // Erros fora do React (promessas sem tratamento etc.) também são registrados
 function useGlobalErrorLog() {
@@ -37,9 +38,10 @@ function Shell() {
   useScrollMemory()
   if (user === undefined || (user && !profile)) return <div className="boot"><span className="logo big">CINE<span>JUNTOS</span></span><Spinner /></div>
   if (!user) return <Login />
+  const watching = location.pathname.startsWith('/trailer/') // tela cheia, sem menus
   return (
     <>
-      <Nav />
+      {!watching && <Nav />}
       {!hasTmdb() && <div className="warn">Falta a chave do TMDB (VITE_TMDB_TOKEN). Veja o README.</div>}
       <main>
         <ErrorBoundary resetKey={location.pathname}>
@@ -48,6 +50,7 @@ function Shell() {
           <Route path="/" element={<Home />} />
           <Route path="/buscar" element={<Search />} />
           <Route path="/t/:type/:id" element={<Title />} />
+          <Route path="/trailer/:type/:id" element={<Watch />} />
           <Route path="/lista" element={<MyList />} />
           <Route path="/sugestoes" element={<Suggest />} />
           <Route path="/grupo" element={<Group />} />

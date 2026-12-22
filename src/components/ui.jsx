@@ -6,6 +6,7 @@ import { useApp } from '../lib/store'
 import Icon from './Icon'
 import { FadeImg } from '../lib/motion'
 import { usePaged } from '../lib/paged'
+import { useHoverCard } from './Trailer'
 
 export function Avatar({ p, size = 32, ring }) {
   if (!p) return null
@@ -22,11 +23,13 @@ export function Avatar({ p, size = 32, ring }) {
 
 export function Poster({ item, badge, children, wide }) {
   const t = item.titles || item
+  const { hover, card } = useHoverCard(item)
   const portrait = img(t.poster_path)
   const land = img(t.backdrop_path || t.poster_path, 'w500')
   // Celular: capa em pé. Computador: imagem deitada com o nome por cima (como na Netflix).
   return (
-    <Link to={`/t/${item.media_type}/${item.tmdb_id}`} className={`poster ${wide ? 'wide' : ''}`} title={t.title}>
+    <>
+    <Link to={`/t/${item.media_type}/${item.tmdb_id}`} className={`poster ${wide ? 'wide' : ''}`} {...hover}>
       {portrait && !wide && <FadeImg className="portrait" src={portrait} alt={t.title} loading="lazy" />}
       {land && <FadeImg className="land" src={land} alt={t.title} loading="lazy" />}
       {!portrait && !land && <div className="noimg">{t.title}</div>}
@@ -34,6 +37,8 @@ export function Poster({ item, badge, children, wide }) {
       {badge}
       {children}
     </Link>
+    {card}
+    </>
   )
 }
 

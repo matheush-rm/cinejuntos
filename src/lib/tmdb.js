@@ -58,10 +58,18 @@ export const byGenres = (type, genreIds, page = 1) => discover(type, { with_genr
 
 export const genres = (type) => get(`/genre/${type}/list`).then((d) => d.genres)
 
+// Melhor vídeo do YouTube: trailer antes de teaser, em português antes de inglês, oficial antes dos outros
+function pickTrailer(videos = []) {
+  const rank = (v) => (v.type === 'Trailer' ? 4 : 0) + (v.iso_639_1 === 'pt' ? 2 : 0) + (v.official ? 1 : 0)
+  const [best] = videos
+    .filter((v) => v.site === 'YouTube' && ['Trailer', 'Teaser'].includes(v.type))
+    .sort((a, b) => rank(b) - rank(a))
+  return best ? { key: best.key, lang: best.iso_639_1 } : null
+}
+
 export async function details(type, id) {
-  const d = await get(`/${type}/${id}`, { append_to_response: 'credits,videos,watch/providers' })
+  const d = await get(`/${type}/${id}`, { append_to_response: 'credits,videos,watch/providers', include_video_language: 'pt,en,null' })
   const base = normalize(d, type)
-  const trailer = (d.videos?.results || []).find((v) => v.site === 'YouTube' && v.type === 'Trailer')
   const providers = d['watch/providers']?.results?.BR?.flatrate || []
   const today = new Date().toISOString().slice(0, 10)
   const seasonList = type === 'tv'
@@ -80,7 +88,7 @@ export async function details(type, id) {
     seasons: type === 'tv' ? seasonList.length || d.number_of_seasons : null,
     tagline: d.tagline,
     cast: (d.credits?.cast || []).slice(0, 12).map((c) => ({ name: c.name, character: c.character, profile_path: c.profile_path })),
-    trailer: trailer ? `https://www.youtube.com/watch?v=${trailer.key}` : null,
+    trailer: pickTrailer(d.videos?.results),
     providers: providers.map((p) => ({ name: p.provider_name, logo: p.logo_path })),
   }
 }

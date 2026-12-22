@@ -4,6 +4,8 @@ import { api } from '../lib/api'
 import { useApp, useAsync } from '../lib/store'
 import { fmtMinutes, timeStats } from '../lib/stats'
 import { Avatar, Row, TmdbRow } from '../components/ui'
+import { TrailerBackdrop } from '../components/Trailer'
+import { cardOpen, useShared } from '../lib/youtube'
 import Icon from '../components/Icon'
 
 const genre = (type, id) => (p) => tmdb.byGenres(type, [id], p)
@@ -49,19 +51,24 @@ export default function Home() {
 
   const heroPool = watchlist.data?.length ? watchlist.data.map((w) => ({ ...w, ...w.titles })) : trending.data?.items || []
   const hero = heroPool[new Date().getDate() % Math.max(heroPool.length, 1)]
+  // Espera a lista do grupo para não começar o trailer de um destaque que ainda vai mudar
+  const heroInfo = useAsync(() => (hero && !watchlist.loading ? tmdb.details(hero.media_type, hero.tmdb_id) : null), [hero?.media_type, hero?.tmdb_id, watchlist.loading])
+  const noTrailer = heroInfo.data && !heroInfo.data.trailer
+  const previewing = useShared(cardOpen)
   const t = sessions.data && timeStats(members, sessions.data)
 
   return (
     <div className="home">
       {hero ? (
         <section className="hero" style={{ backgroundImage: `url(${tmdb.img(hero.backdrop_path, 'w1280')})` }}>
+          <TrailerBackdrop videoKey={heroInfo.data?.trailer?.key} paused={previewing} />
           <div className="hero-shade" />
           <div className="hero-body">
             {watchlist.data?.length > 0 && <span className="eyebrow">Na lista de {group.name}</span>}
             <h1>{hero.title}</h1>
             {hero.overview && <p className="hero-text">{hero.overview}</p>}
             <div className="hero-actions">
-              <Link className="btn white" to={`/t/${hero.media_type}/${hero.tmdb_id}`}><Icon name="play" size={26} /> Assistir</Link>
+              {!noTrailer && <Link className="btn white" to={`/trailer/${hero.media_type}/${hero.tmdb_id}`}><Icon name="play" size={26} /> Trailer</Link>}
               <Link className="btn gray" to={`/t/${hero.media_type}/${hero.tmdb_id}`}><Icon name="info" size={26} /> Mais informações</Link>
             </div>
           </div>

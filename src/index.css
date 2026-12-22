@@ -6,7 +6,7 @@
 }
 
 /* Modo escuro. Vale também, em qualquer tema, para tudo que fica por cima de foto ou capa. */
-:root, .hero, .title-hero, .badge, .add-btn, .poster-name, .similar-name {
+:root, .hero, .title-hero, .hover-card-media, .badge, .add-btn, .poster-name, .similar-name {
   --bg: #141414; --bg2: #1f1f1f; --bg3: #2a2a2a; --surface: #181818; --surface2: #2f2f2f; --hover: #262626; --hover2: #222; --hover3: #3a3a3a;
   --text: #fff; --text2: #e5e5e5; --text3: #ddd; --text4: #d2d2d2; --text5: #ccc; --text6: #bbb; --text7: #bcbcbc; --text8: #b3b3b3; --muted: #a3a3a3; --dim: #8c8c8c; --dim2: #808080; --dim3: #777;
   --line: #333; --line2: #555; --hair: #262626; --track: #333; --track2: #444; --track3: #262626; --edge: rgba(255,255,255,.4); --pill-line: rgba(255,255,255,.45); --tile-on: rgba(255,255,255,.7);
@@ -635,3 +635,72 @@ input:focus-visible, textarea:focus-visible, select:focus-visible { outline: non
   .row-track:hover .row-arrow, .row-arrow:focus-visible { opacity: 1; }
   .row-arrow:hover { background: rgba(20,20,20,.85); }
 }
+
+/* ---------- Trailer no lugar da imagem de fundo ---------- */
+.trailer-bg { --k: 1; position: absolute; inset: 0; overflow: hidden; container-type: size; opacity: 0; pointer-events: none; transition: opacity .8s ease; }
+.trailer-bg.on { opacity: 1; }
+/* Cobre a área toda e corta as bordas, onde o YouTube mostra o nome do vídeo.
+   No cartão pequeno (--k) o vídeo é desenhado maior e reduzido, para esse nome também ficar de fora. */
+.trailer-bg.small { --k: 3; }
+.trailer-fit { position: absolute; left: 50%; top: 50%; width: calc(max(100cqw, 177.78cqh) * 1.35 * var(--k)); aspect-ratio: 16/9; transform: translate(-50%, -50%) scale(calc(1 / var(--k))); }
+.trailer-fit iframe, .watch-video iframe { display: block; width: 100%; height: 100%; border: 0; }
+.mute-btn { position: absolute; right: var(--gut); bottom: 8%; z-index: 3; animation: fade .3s ease; }
+.hero .mute-btn { bottom: 90px; }
+@media (max-width: 859px) { .hero .mute-btn { top: 68px; bottom: auto; } }
+@media (max-width: 599px) { .title-hero .mute-btn { right: 12px; bottom: 40px; } }
+
+/* ---------- Cartão que abre ao parar o mouse em cima da capa ---------- */
+.hover-card { position: fixed; z-index: 60; border-radius: 6px; background: var(--surface); color: var(--text); box-shadow: 0 12px 36px rgba(0,0,0,.65); animation: card-in .22s var(--ease); }
+@keyframes card-in { from { opacity: 0; transform: scale(.8); } }
+.hover-card-media { position: relative; aspect-ratio: 16/9; border-radius: 6px 6px 0 0; overflow: hidden; background: #000 center/cover no-repeat; }
+.hover-card-link { position: absolute; inset: 0; z-index: 1; }
+.hover-card-name { position: absolute; inset: auto 0 0; padding: 30px 60px 12px 14px; font-size: 17px; line-height: 1.15; color: #fff; background: linear-gradient(transparent, rgba(0,0,0,.8)); text-shadow: 0 1px 3px rgba(0,0,0,.7); }
+.hover-card .mute-btn { right: 12px; bottom: 10px; width: 34px; height: 34px; }
+.hover-card-body { padding: 12px 14px 14px; min-height: 130px; }
+.hover-card-actions { display: flex; gap: 8px; margin-bottom: 12px; }
+.hover-card-actions .round-btn { width: 38px; height: 38px; }
+.hover-card-actions .more-info { margin-left: auto; }
+.round-btn.play-round, .round-btn.play-round:hover { background: var(--inv); color: var(--inv-text); border-color: var(--inv); }
+.hover-card .meta { font-size: 14px; }
+.hover-card-genres { margin-top: 6px; font-size: 13px; color: var(--text3); }
+
+/* ---------- Tela do trailer ---------- */
+.watch { position: fixed; inset: 0; z-index: 150; background: #000; color: #fff; overflow: hidden; -webkit-user-select: none; user-select: none; }
+.watch.idle { cursor: none; }
+.watch-video, .watch-shield { position: absolute; inset: 0; }
+.watch-loading { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }
+.watch-ui { transition: opacity .3s ease; }
+.watch.idle .watch-ui { opacity: 0; pointer-events: none; }
+.watch-top { position: absolute; inset: 0 0 auto; display: flex; align-items: center; gap: 16px; padding: calc(16px + env(safe-area-inset-top, 0px)) var(--gut) 40px; background: linear-gradient(rgba(0,0,0,.7), transparent); pointer-events: none; }
+.watch-top > * { pointer-events: auto; }
+.watch-btn { position: relative; display: inline-grid; place-items: center; min-width: 44px; min-height: 44px; color: #fff; transition: transform .2s var(--ease); }
+.watch-btn:active { transform: scale(.9); }
+.watch :focus-visible { outline-color: #fff; }
+.watch-btn.skip.fwd .icon { transform: scaleX(-1); }
+.watch-btn.skip span { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -32%); font-size: 10px; font-weight: 800; }
+.watch-center { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 44px; pointer-events: none; }
+.watch-center .watch-btn { pointer-events: auto; }
+.watch.idle .watch-center .watch-btn { pointer-events: none; }
+.watch-bottom { position: absolute; inset: auto 0 0; padding: 60px var(--gut) calc(14px + var(--safe-b)); background: linear-gradient(transparent, rgba(0,0,0,.85)); pointer-events: none; }
+.watch-bottom > * { pointer-events: auto; }
+.watch.idle .watch-bottom > *, .watch.idle .watch-top > * { pointer-events: none; }
+.watch-progress { display: flex; align-items: center; gap: 14px; font-size: 14px; font-variant-numeric: tabular-nums; }
+.watch-range { -webkit-appearance: none; appearance: none; flex: 1; min-width: 0; height: 20px; padding: 0; margin: 0; border: 0; border-radius: 0; cursor: pointer; }
+.watch-range, .watch-range:focus { background: linear-gradient(to right, var(--red) var(--p), rgba(255,255,255,.35) var(--p)) center/100% 4px no-repeat; }
+.watch-range::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; border-radius: 50%; background: var(--red); border: 0; }
+.watch-range::-moz-range-thumb { width: 16px; height: 16px; border-radius: 50%; background: var(--red); border: 0; }
+.watch-range:focus-visible { outline: 2px solid #fff; }
+.watch-range.volume { flex: 0 0 100px; }
+.watch-bar { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; margin-top: 6px; }
+.watch-group { display: flex; align-items: center; gap: 12px; } .watch-group.end { justify-content: flex-end; }
+.watch-name { min-width: 0; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .watch-name span { opacity: .75; }
+/* Com mouse os controles ficam embaixo; no toque, grandes no meio */
+.only-wide { display: none; }
+@media (hover: hover) and (min-width: 860px) { .watch-center { display: none; } .watch-btn.only-wide { display: inline-grid; } .only-wide { display: block; } .watch-btn:hover { transform: scale(1.15); } }
+.watch-end { position: absolute; inset: 0; display: grid; place-items: center; background: #000 center/cover no-repeat; }
+.watch-end::before { content: ''; position: absolute; inset: 0; background: rgba(0,0,0,.7); }
+.watch-end-body { position: relative; padding: 24px var(--gut); text-align: center; }
+.watch-end h1 { font-size: clamp(28px, 6vw, 52px); font-weight: 900; margin-bottom: 18px; }
+.watch-end .hero-actions { justify-content: center; flex-wrap: wrap; }
+.watch-end .btn.gray { background: rgba(109,109,110,.7); color: #fff; }
+.watch-end .btn.white { background: #fff; color: #000; }
