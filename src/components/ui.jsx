@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink } from 'react-router-dom'
 import { img } from '../lib/tmdb'
 import { STATUS } from '../lib/stats'
@@ -6,6 +6,7 @@ import { useApp } from '../lib/store'
 import Icon from './Icon'
 import { FadeImg } from '../lib/motion'
 import { usePaged } from '../lib/paged'
+import { useCarousel } from '../lib/carousel'
 import { useHoverCard } from './Trailer'
 
 export function Avatar({ p, size = 32, ring }) {
@@ -43,19 +44,18 @@ export function Poster({ item, badge, children, wide }) {
 }
 
 // Fim de uma lista paginada: pede a próxima página pouco antes de a pessoa chegar aqui
-export function More({ list, root }) {
+export function More({ list }) {
   const ref = useRef(null)
   const { more, loading, loadingMore, error, loadMore } = list
   useEffect(() => {
     if (!more || loading || loadingMore || error) return
     // Recriado a cada página: se a nova não preencher a tela, já busca a seguinte
     const io = new IntersectionObserver((es) => es.some((e) => e.isIntersecting) && loadMore(), {
-      root: root?.current || null,
-      rootMargin: root ? '0px 600px' : '800px 0px',
+      rootMargin: '800px 0px',
     })
     io.observe(ref.current)
     return () => io.disconnect()
-  }, [more, loading, loadingMore, error, loadMore, root])
+  }, [more, loading, loadingMore, error, loadMore])
   if (loading || (!more && !error)) return null
   return (
     <div className="more" ref={ref}>
@@ -64,30 +64,19 @@ export function More({ list, root }) {
   )
 }
 
-const rowScroll = new Map() // posição lateral das fileiras, para retomar ao voltar
+// Cópia de uma capa nas pontas da fileira: só para os olhos e o mouse, fora do teclado e do leitor de tela
+const Clone = ({ side, children }) => (
+  <div className={`clone ${side}`} aria-hidden="true" ref={(el) => el?.querySelectorAll('a, button').forEach((x) => { x.tabIndex = -1 })}>
+    {children}
+  </div>
+)
 
-export function Row({ title, items, loading, wide, render, empty, action, list, id }) {
-  const track = useRef(null)
-  const [edge, setEdge] = useState({ left: false, right: false })
-  const measure = () => {
-    const el = track.current
-    if (!el) return
-    const left = el.scrollLeft > 8
-    const right = el.scrollLeft + el.clientWidth < el.scrollWidth - 8
-    setEdge((e) => (e.left === left && e.right === right ? e : { left, right }))
-  }
-  const count = items?.length || 0
-  useLayoutEffect(() => {
-    if (id && count && rowScroll.has(id)) track.current.scrollLeft = rowScroll.get(id)
-  }, [id, count > 0]) // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => {
-    measure()
-    window.addEventListener('resize', measure)
-    return () => window.removeEventListener('resize', measure)
-  }, [count, loading])
-  const slide = (dir) => track.current.scrollBy({ left: dir * track.current.clientWidth * 0.85, behavior: 'smooth' })
+export function Row({ title, items, loading, wide, render, empty, action, id }) {
+  const count = loading ? 0 : items?.length || 0
+  const { track, clones, moved, slide } = useCarousel(id, count)
 
   if (!loading && !count && !empty) return null
+  const card = (it, i) => (render ? render(it, i) : <Poster key={`${it.media_type}${it.tmdb_id}`} item={it} wide={wide} />)
   return (
     <section className="row">
       <div className="row-head">
@@ -95,23 +84,32 @@ export function Row({ title, items, loading, wide, render, empty, action, list, 
         {action}
       </div>
       <div className="row-track">
-        <div className="row-scroll" ref={track} onScroll={() => { measure(); if (id && count) rowScroll.set(id, track.current.scrollLeft) }}>
-          {loading
-            ? Array.from({ length: 6 }, (_, i) => <div key={i} className={`poster skeleton ${wide ? 'wide' : ''}`} />)
-            : count
-              ? items.map((it, i) => (render ? render(it, i) : <Poster key={`${it.media_type}${it.tmdb_id}`} item={it} wide={wide} />))
-              : <p className="muted pad">{empty}</p>}
-          {list && !loading && <More list={list} root={track} />}
+        <div className={`row-scroll ${moved ? '' : 'fresh'}`} {...track}>
+          {loading && Array.from({ length: 6 }, (_, i) => <div key={i} className={`poster skeleton ${wide ? 'wide' : ''}`} />)}
+          {!loading && !count && <div className="muted pad">{empty}</div>}
+          {clones > 0 && items.slice(-clones).map((it, i) => <Clone key={`antes${i}`} side="before">{card(it, count - clones + i)}</Clone>)}
+          {count > 0 && items.map(card)}
+          {clones > 0 && items.slice(0, clones).map((it, i) => <Clone key={`depois${i}`} side="after">{card(it, i)}</Clone>)}
         </div>
-        {edge.left && <button className="row-arrow left" aria-label={`Voltar em ${title}`} onClick={() => slide(-1)}><Icon name="chevronRight" size={36} /></button>}
-        {edge.right && <button className="row-arrow right" aria-label={`Ver mais em ${title}`} onClick={() => slide(1)}><Icon name="chevronRight" size={36} /></button>}
+        {clones > 0 && moved && <button className="row-arrow left" aria-label={`Voltar em ${title}`} onClick={() => slide(-1)}><Icon name="chevronRight" size={36} /></button>}
+        {clones > 0 && <button className="row-arrow right" aria-label={`Ver mais em ${title}`} onClick={() => slide(1)}><Icon name="chevronRight" size={36} /></button>}
       </div>
     </section>
   )
 }
 
-// Fileira do TMDB: só começa a carregar quando está chegando na tela, e continua para o lado sem fim
-export function TmdbRow({ id, title, load, wide, hide }) {
+// Páginas do TMDB (20 títulos cada) que formam a fileira. Popularidade e "em alta" o TMDB já renova.
+// Nas listas que quase não mudam (daily), o app troca as páginas a cada dia, num ciclo de 3 dias:
+// uma entre as 3 primeiras, com os mais conhecidos na frente, e outra entre as 3 seguintes.
+function rowPages(daily) {
+  if (!daily) return [1, 2]
+  const now = new Date()
+  const turn = Math.floor(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 864e5) % 3
+  return [1 + turn, 4 + turn]
+}
+
+// Fileira do TMDB: só começa a carregar quando está chegando na tela
+export function TmdbRow({ id, title, load, wide, hide, daily }) {
   const ref = useRef(null)
   const [near, setNear] = useState(false)
   useEffect(() => {
@@ -119,18 +117,17 @@ export function TmdbRow({ id, title, load, wide, hide }) {
     io.observe(ref.current)
     return () => io.disconnect()
   }, [])
-  const list = usePaged(near ? `row:${id}` : null, load)
+  const list = usePaged(near ? `row:${id}` : null, async () => {
+    const [first, second] = rowPages(daily)
+    // Se só a segunda metade falhar, a fileira aparece menor
+    const got = await Promise.all([load(first), load(second).catch(() => ({ items: [] }))])
+    return { items: got.flatMap((r) => r.items), more: false }
+  })
   const items = hide ? list.items.filter((r) => !hide(r)) : list.items
-  // Se a primeira página veio toda filtrada, segue mostrando o carregamento enquanto busca a próxima
-  const starved = near && !list.loading && !items.length && list.more && !list.error
-  const { loadMore, loadingMore } = list
-  useEffect(() => {
-    if (starved && !loadingMore) loadMore()
-  }, [starved, loadingMore, loadMore])
   return (
     <div ref={ref}>
-      <Row id={id} title={title} items={items} loading={!near || list.loading || starved} wide={wide} list={list}
-        empty={list.error && !items.length ? 'Não deu para carregar.' : undefined} />
+      <Row id={id} title={title} items={items} loading={!near || list.loading} wide={wide}
+        empty={list.error && <>Não deu para carregar. <button className="link" onClick={list.loadMore}>Tentar de novo</button></>} />
     </div>
   )
 }

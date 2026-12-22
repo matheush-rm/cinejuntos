@@ -9,10 +9,10 @@ import { cardOpen, useShared } from '../lib/youtube'
 import Icon from '../components/Icon'
 
 const genre = (type, id) => (p) => tmdb.byGenres(type, [id], p)
-// Fileiras fixas do Início, na ordem em que aparecem: [id, título, carregar página]
+// Fileiras fixas do Início, na ordem em que aparecem: [id, título, carregar página, o próprio TMDB já renova?]
 const SHELVES = [
-  ['movie-popular', 'Filmes populares', (p) => tmdb.popular('movie', p)],
-  ['tv-popular', 'Séries populares', (p) => tmdb.popular('tv', p)],
+  ['movie-popular', 'Filmes populares', (p) => tmdb.popular('movie', p), true],
+  ['tv-popular', 'Séries populares', (p) => tmdb.popular('tv', p), true],
   ['br', 'Cinema brasileiro', (p) => tmdb.discover('movie', { with_origin_country: 'BR', 'vote_count.gte': '50' }, p)],
   ['movie-comedy', 'Comédias', genre('movie', 35)],
   ['movie-top', 'Filmes mais bem avaliados', (p) => tmdb.topRated('movie', p)],
@@ -47,7 +47,7 @@ export default function Home() {
   ).values()].slice(0, 5)
   const seed = best[new Date().getDate() % Math.max(best.length, 1)]
   const seen = (r) => seenKeys.has(`${r.media_type}:${r.tmdb_id}`)
-  const shelf = ([id, title, load]) => <TmdbRow key={id} id={id} title={title} load={load} />
+  const shelf = ([id, title, load, fresh]) => <TmdbRow key={id} id={id} title={title} load={load} daily={!fresh} />
 
   const heroPool = watchlist.data?.length ? watchlist.data.map((w) => ({ ...w, ...w.titles })) : trending.data?.items || []
   const hero = heroPool[new Date().getDate() % Math.max(heroPool.length, 1)]
