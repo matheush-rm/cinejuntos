@@ -144,7 +144,7 @@ main { padding-bottom: calc(76px + var(--safe-b)); min-height: 100vh; }
 .row-scroll::-webkit-scrollbar { display: none; }
 .row-scroll.fresh .clone.before { visibility: hidden; }
 @media (min-width: 860px) { .row { margin: 30px 0 14px; } .row-head h2 { font-size: 20px; } }
-.poster { position: relative; flex: 0 0 auto; width: 112px; aspect-ratio: 2/3; border-radius: 4px; overflow: hidden; background: var(--bg3); transition: transform .25s ease; }
+.poster { display: block; position: relative; flex: 0 0 auto; width: 112px; aspect-ratio: 2/3; border-radius: 4px; overflow: hidden; background: var(--bg3); transition: transform .25s ease; }
 /* Quem encaixa na rolagem é o espaço em volta da capa: se fosse a capa, o zoom do mouse mexeria a fileira */
 .slot { flex: 0 0 auto; width: 112px; scroll-snap-align: start; } .slot.wide { width: 240px; }
 .slot > .poster, .slot > .poster.wide { width: 100%; }
