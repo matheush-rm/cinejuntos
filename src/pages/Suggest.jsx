@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import * as tmdb from '../lib/tmdb'
-import { api, ensureTitle } from '../lib/api'
+import { api, wantToWatch } from '../lib/api'
 import { useApp, useAsync } from '../lib/store'
 import { useKept, usePaged } from '../lib/paged'
 import { groupInsights, topGenres } from '../lib/stats'
@@ -10,11 +10,12 @@ import Segmented from '../components/Segmented'
 import { haptic } from '../lib/motion'
 
 // Botão "+" da capa: vira check depois de adicionar
-function AddButton({ onAdd }) {
-  const [done, setDone] = useState(false)
+function AddButton({ onAdd, listed }) {
+  const [added, setAdded] = useState(false)
+  const done = listed || added
   return (
     <button className={`add-btn morph ${done ? 'on' : ''}`} aria-label="Adicionar à lista do grupo"
-      onClick={async (e) => { e.preventDefault(); if (done) return; haptic(); await onAdd(); setDone(true) }}>
+      onClick={async (e) => { e.preventDefault(); if (done) return; haptic(); if (await onAdd()) setAdded(true) }}>
       <Icon name="plus" size={18} className="m-a" /><Icon name="check" size={18} className="m-b" />
     </button>
   )
@@ -31,7 +32,7 @@ function Results({ list, items, loading, render }) {
 }
 
 export default function Suggest() {
-  const { group, members, memberIds, notify } = useApp()
+  const { user, group, members, memberIds, notify } = useApp()
   const [mode, setMode] = useKept('sug-mode', 'grupo')
   const [type, setType] = useKept('sug-type', 'movie')
   const entries = useAsync(() => api.getEntries(memberIds), [memberIds.join()])
@@ -100,16 +101,18 @@ export default function Suggest() {
   async function add(item) {
     if (!group) return notify('Crie ou entre em um grupo primeiro')
     try {
-      await ensureTitle(item.media_type, item.tmdb_id)
-      await api.addToWatchlist(group.id, item.media_type, item.tmdb_id)
+      await wantToWatch(group, user.id, item)
       notify(`“${item.title}” na lista de ${group.name}`)
+      watchlist.reload()
+      return true
     } catch (e) {
       notify(e.message)
     }
   }
+  const listed = new Set((watchlist.data || []).map((w) => `${w.media_type}:${w.tmdb_id}`))
   const card = (it) => (
     <Poster key={`${it.media_type}${it.tmdb_id}`} item={it}>
-      <AddButton onAdd={() => add(it)} />
+      <AddButton listed={listed.has(`${it.media_type}:${it.tmdb_id}`)} onAdd={() => add(it)} />
     </Poster>
   )
 
@@ -193,7 +196,7 @@ export default function Suggest() {
       {mode === 'roleta' && (
         <div className="roulette">
           <p className="muted">Não conseguem decidir? Sorteio da lista {group ? `de ${group.name}` : 'do grupo'}.</p>
-          {watchlist.loading ? <Spinner /> : !watchlist.data?.length ? (
+          {watchlist.loading && !watchlist.data ? <Spinner /> : !watchlist.data?.length ? (
             <p className="muted">A lista do grupo está vazia.</p>
           ) : (
             <>

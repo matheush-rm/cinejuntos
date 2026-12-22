@@ -39,15 +39,12 @@ export default function Home() {
   const mine = (entries.data || []).filter((e) => e.user_id === user.id)
   const watching = mine.filter((e) => e.status === 'assistindo')
   const seenKeys = new Set((entries.data || []).filter((e) => e.status !== 'quero_ver').map((e) => `${e.media_type}:${e.tmdb_id}`))
-  // Base de recomendação: os títulos com melhor nota do grupo
-  const seeds = [...new Map(
+  // Base de recomendação: um dos 5 títulos com melhor nota do grupo, trocando a cada dia
+  const best = [...new Map(
     (entries.data || []).filter((e) => e.score >= 7).sort((a, b) => b.score - a.score).map((e) => [`${e.media_type}:${e.tmdb_id}`, e]),
-  ).values()].slice(0, 3)
+  ).values()].slice(0, 5)
+  const seed = best[new Date().getDate() % Math.max(best.length, 1)]
   const seen = (r) => seenKeys.has(`${r.media_type}:${r.tmdb_id}`)
-  const because = (e) => e && (
-    <TmdbRow key={`rec-${e.media_type}-${e.tmdb_id}`} id={`rec-${e.media_type}-${e.tmdb_id}`} title={`Porque vocês curtiram ${e.titles?.title}`}
-      load={(p) => tmdb.recommendations(e.media_type, e.tmdb_id, p)} hide={seen} />
-  )
   const shelf = ([id, title, load]) => <TmdbRow key={id} id={id} title={title} load={load} />
 
   const heroPool = watchlist.data?.length ? watchlist.data.map((w) => ({ ...w, ...w.titles })) : trending.data?.items || []
@@ -86,14 +83,13 @@ export default function Home() {
       <div className="rows">
         <Row title="Continuar assistindo" items={watching} />
         <Row title={group ? `Lista de ${group.name}` : 'Lista do grupo'} items={watchlist.data} loading={watchlist.loading}
-          empty="Nada por aqui ainda. Abra um filme e toque em “+ Lista do grupo”." />
-        {because(seeds[0])}
+          empty="Nada por aqui ainda. Abra um filme e toque no + ou em “Quero ver”." />
+        {seed && (
+          <TmdbRow key={`rec-${seed.media_type}-${seed.tmdb_id}`} id={`rec-${seed.media_type}-${seed.tmdb_id}`} title={`Porque vocês curtiram ${seed.titles?.title}`}
+            load={(p) => tmdb.recommendations(seed.media_type, seed.tmdb_id, p)} hide={seen} />
+        )}
         <TmdbRow id="trending" title="Em alta na semana" load={(p) => tmdb.trending('all', p)} wide />
-        {SHELVES.slice(0, 5).map(shelf)}
-        {because(seeds[1])}
-        {SHELVES.slice(5, 11).map(shelf)}
-        {because(seeds[2])}
-        {SHELVES.slice(11).map(shelf)}
+        {SHELVES.map(shelf)}
         {trending.error && <p className="err pad">Não deu pra falar com o TMDB: {trending.error.message}. Confira a VITE_TMDB_TOKEN.</p>}
       </div>
     </div>

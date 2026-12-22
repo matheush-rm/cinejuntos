@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import * as tmdb from '../lib/tmdb'
-import { api, ensureTitle } from '../lib/api'
+import { api, clearIfAllSeen, ensureTitle } from '../lib/api'
 import { useApp } from '../lib/store'
 import { Avatar } from '../components/ui'
 import Icon from '../components/Icon'
@@ -49,7 +49,7 @@ async function pool(items, n, fn, onStep) {
 }
 
 export default function Import() {
-  const { user, members, notify } = useApp()
+  const { user, group, members, notify } = useApp()
   const [texts, setTexts] = useState({ quero_ver: '', assistido: '', series: '' })
   const [step, setStep] = useState('edit') // edit | searching | review | importing | done
   const [rows, setRows] = useState([])
@@ -113,6 +113,9 @@ export default function Import() {
       try {
         await ensureTitle(t.media_type, t.tmdb_id)
         await api.setEntries(t.media_type, t.tmdb_id, r.status, who)
+        // Mesma regra do resto do app: "queremos ver" entra na lista do grupo, e o que todos já viram sai
+        if (group && r.status === 'quero_ver') await api.addToWatchlist(group.id, t.media_type, t.tmdb_id)
+        await clearIfAllSeen(group, t.media_type, t.tmdb_id)
       } catch (e) {
         errs.push(`${t.title}: ${e.message}`)
       }

@@ -89,7 +89,7 @@ function supabaseBackend() {
     getWatchlist: async (groupId) =>
       ok(await sb.from('watchlist').select('*, titles(*)').eq('group_id', groupId).order('added_at', { ascending: false })),
     addToWatchlist: async (groupId, media_type, tmdb_id) =>
-      ok(await sb.from('watchlist').upsert({ group_id: groupId, media_type, tmdb_id, added_by: me.id })),
+      ok(await sb.from('watchlist').upsert({ group_id: groupId, media_type, tmdb_id, added_by: me.id }, { ignoreDuplicates: true })),
     removeFromWatchlist: async (groupId, media_type, tmdb_id) =>
       ok(await sb.from('watchlist').delete().match({ group_id: groupId, media_type, tmdb_id })),
 
@@ -142,4 +142,22 @@ export async function ensureTitle(media_type, tmdb_id, loaded) {
   const d = loaded?.genres ? loaded : await details(media_type, tmdb_id)
   await api.upsertTitle(toTitleRow(d))
   ensured.add(key)
+}
+
+// "+" e "Quero ver" são a mesma coisa: entra na lista do grupo e fica como "Quero ver" para quem tocou.
+// Quem já tem o título marcado (ex.: Assistido) mantém a marcação e só coloca na lista, para rever junto.
+export async function wantToWatch(group, userId, { media_type, tmdb_id }) {
+  await ensureTitle(media_type, tmdb_id)
+  const [mine] = await api.getTitleEntries([userId], media_type, tmdb_id)
+  if (!mine) await api.saveEntry({ media_type, tmdb_id, status: 'quero_ver', episodes_watched: 0, times_watched: 0, favorite: false })
+  await api.addToWatchlist(group.id, media_type, tmdb_id)
+}
+
+// Sai da lista do grupo quando todo mundo já viu (ou abandonou). Se falta alguém, continua lá.
+export async function clearIfAllSeen(group, media_type, tmdb_id) {
+  if (!group) return
+  const ids = group.members.map((m) => m.id)
+  const entries = await api.getTitleEntries(ids, media_type, tmdb_id)
+  const done = (id) => ['assistido', 'abandonado'].includes(entries.find((e) => e.user_id === id)?.status)
+  if (ids.every(done)) await api.removeFromWatchlist(group.id, media_type, tmdb_id)
 }

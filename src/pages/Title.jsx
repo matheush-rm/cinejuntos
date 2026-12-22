@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import * as tmdb from '../lib/tmdb'
-import { api, ensureTitle } from '../lib/api'
+import { api, clearIfAllSeen, ensureTitle, wantToWatch } from '../lib/api'
 import { useApp, useAsync } from '../lib/store'
 import { usePaged } from '../lib/paged'
 import { STATUS, STATUS_ORDER, fmtMinutes, seasonEnd, seasonsDone } from '../lib/stats'
@@ -51,6 +51,12 @@ export default function Title() {
       const { user_id: _u, titles: _t, updated_at: _a, ...row } = next
       await api.saveEntry(row)
       setDraft(next)
+      // A lista do grupo acompanha a marcação
+      if (next.status !== mine?.status) {
+        if (next.status === 'quero_ver' && group) await api.addToWatchlist(group.id, type, tmdbId)
+        else await clearIfAllSeen(group, type, tmdbId)
+        wl.reload()
+      }
       groupEntries.reload()
       if (msg) notify(msg)
     } catch (e) {
@@ -58,12 +64,24 @@ export default function Title() {
     }
   }
 
+  const statusMsg = (s) =>
+    s === 'quero_ver' && group ? `Em “Quero ver” e na lista de ${group.name}` : `Na sua lista como “${STATUS[s].label}”`
+
   async function toggleWatchlist() {
     if (!group) return nav('/perfis')
+    // Primeira vez neste título: o + também marca "Quero ver"
+    if (!inWatchlist && !draft) return save({ status: 'quero_ver' }, statusMsg('quero_ver'))
     try {
       await ensureTitle(type, tmdbId, d)
-      if (inWatchlist) await api.removeFromWatchlist(group.id, type, tmdbId)
-      else await api.addToWatchlist(group.id, type, tmdbId)
+      if (inWatchlist) {
+        await api.removeFromWatchlist(group.id, type, tmdbId)
+        // Desfaz o "Quero ver" também, a não ser que haja algo escrito nele
+        if (mine?.status === 'quero_ver' && !mine.score && !mine.review && !mine.favorite && !mine.episodes_watched) {
+          await api.deleteEntry(type, tmdbId)
+          setDraft(null)
+          groupEntries.reload()
+        }
+      } else await api.addToWatchlist(group.id, type, tmdbId)
       wl.reload()
       notify(inWatchlist ? 'Removido da lista do grupo' : `Adicionado à lista de ${group.name}`)
     } catch (e) {
@@ -82,6 +100,22 @@ export default function Title() {
   ].filter(Boolean)
   const currentTab = tabs.some(([k]) => k === tab) ? tab : tabs[0][0]
   const duration = type === 'movie' ? fmtMinutes(d.runtime) : `${d.seasons} ${d.seasons === 1 ? 'temporada' : 'temporadas'}`
+
+  async function removeMine() {
+    try {
+      await api.deleteEntry(type, tmdbId)
+      // Era só um "Quero ver" meu: sai da lista do grupo, se ninguém mais quer ver
+      if (group && mine.status === 'quero_ver' && !others.some((e) => e.status === 'quero_ver')) {
+        await api.removeFromWatchlist(group.id, type, tmdbId)
+        wl.reload()
+      }
+      setDraft(null)
+      groupEntries.reload()
+      notify('Removido da sua lista')
+    } catch (e) {
+      notify(e.message)
+    }
+  }
 
   async function share() {
     const url = location.href
@@ -109,7 +143,7 @@ export default function Title() {
               <Icon name="check" className="m-b" />
             </button>
             <button className={`round-btn heart-btn ${draft?.favorite ? 'on' : ''}`}
-              onClick={() => { const fav = !draft?.favorite; haptic(fav ? 14 : 8); if (fav) setBurst((b) => b + 1); save({ favorite: fav }, fav ? 'Adicionado aos favoritos' : 'Removido dos favoritos') }}
+              onClick={() => { const fav = !draft?.favorite; haptic(fav ? 14 : 8); if (fav) setBurst((b) => b + 1); save({ favorite: fav, status: draft?.status || 'assistido' }, fav ? (draft ? 'Adicionado aos favoritos' : 'Nos favoritos e na sua lista como “Assistido”') : 'Removido dos favoritos') }}
               aria-label={draft?.favorite ? 'Tirar dos favoritos' : 'Favoritar'} aria-pressed={!!draft?.favorite} data-tip={draft?.favorite ? 'Tirar dos favoritos' : 'Favoritar'}>
               <span key={burst} className={`heart-wrap ${burst ? 'burst' : ''}`}>
                 <Icon name={draft?.favorite ? 'heart' : 'heartOutline'} />
@@ -152,7 +186,7 @@ export default function Title() {
           <h3>Minha lista</h3>
           <Segmented className="status-seg" label="Status" value={draft?.status}
             options={STATUS_ORDER.map((s) => [s, STATUS[s].label])}
-            onChange={(s) => s !== draft?.status && save({ status: s, ...(s === 'assistido' ? { times_watched: Math.max(1, draft?.times_watched || 0) } : {}), ...(s === 'assistido' && type === 'tv' && d.episodes ? { episodes_watched: d.episodes } : {}) })} />
+            onChange={(s) => s !== draft?.status && save({ status: s, ...(s === 'assistido' ? { times_watched: Math.max(1, draft?.times_watched || 0) } : {}), ...(s === 'assistido' && type === 'tv' && d.episodes ? { episodes_watched: d.episodes } : {}) }, statusMsg(s))} />
 
           {type === 'tv' && d.seasonList.length > 0 && (
             <SeasonProgress seasons={d.seasonList} count={draft?.episodes_watched || 0}
@@ -204,8 +238,8 @@ export default function Title() {
           <textarea id="review" rows={5} maxLength={4000} placeholder="O que você achou?"
             value={draft?.review || ''} onChange={(e) => setDraft({ ...(draft || { media_type: type, tmdb_id: tmdbId, status: 'assistido', episodes_watched: 0 }), review: e.target.value })} />
           <div className="row-between">
-            {mine ? <button className="btn small ghost" onClick={async () => { await api.deleteEntry(type, tmdbId); setDraft(null); groupEntries.reload(); notify('Removido da sua lista') }}>Remover da lista</button> : <span />}
-            <button className={`btn small red save-btn ${savedFlash ? 'saved' : ''}`}
+            {mine ? <button className="btn small ghost" onClick={removeMine}>Remover da lista</button> : <span />}
+            <button className={`btn small red save-btn ${savedFlash ? 'saved' : ''}`} disabled={!draft}
               onClick={async () => { await save({ review: draft?.review?.trim() || null }); haptic(); setSavedFlash(true); setTimeout(() => setSavedFlash(false), 1600) }}>
               <span className="save-a">Salvar avaliação</span>
               <span className="save-b" aria-hidden={!savedFlash}><Icon name="check" size={18} /> Salva</span>
@@ -248,7 +282,7 @@ export default function Title() {
           <div className="similar-grid">
             {recs.loading && Array.from({ length: 6 }, (_, i) => <div key={i} className="similar skeleton" />)}
             {!recs.loading && !recs.error && !recs.items.length && <p className="muted">Sem sugestões para este título.</p>}
-            {recs.items.map((r) => <SimilarCard key={`${r.media_type}${r.tmdb_id}`} item={r} />)}
+            {recs.items.map((r) => <SimilarCard key={`${r.media_type}${r.tmdb_id}`} item={r} listed={(wl.data || []).some((w) => w.media_type === r.media_type && w.tmdb_id === r.tmdb_id)} />)}
           </div>
         )}
         {currentTab === 'semelhantes' && <More list={recs} />}
@@ -272,22 +306,23 @@ export default function Title() {
       </div>
 
       {logging && (
-        <LogSession d={d} type={type} onClose={() => setLogging(false)} onDone={() => { setLogging(false); sessions.reload(); groupEntries.reload() }} />
+        <LogSession d={d} type={type} onClose={() => setLogging(false)} onDone={async () => { setLogging(false); sessions.reload(); groupEntries.reload(); await clearIfAllSeen(group, type, tmdbId).catch((e) => notify(e.message)); wl.reload() }} />
       )}
     </div>
   )
 }
 
 // Card de "Títulos semelhantes" como o da Netflix: imagem, relevância, ano, botão de adicionar e sinopse
-function SimilarCard({ item }) {
-  const { group, notify } = useApp()
-  const [added, setAdded] = useState(false)
+function SimilarCard({ item, listed }) {
+  const { user, group, notify } = useApp()
+  const [justAdded, setAdded] = useState(false)
+  const added = listed || justAdded
   async function add(e) {
     e.preventDefault()
+    if (added) return
     if (!group) return notify('Crie ou entre em um grupo primeiro')
     try {
-      await ensureTitle(item.media_type, item.tmdb_id)
-      await api.addToWatchlist(group.id, item.media_type, item.tmdb_id)
+      await wantToWatch(group, user.id, item)
       setAdded(true)
       notify(`Adicionado à lista de ${group.name}`)
     } catch (err) {
