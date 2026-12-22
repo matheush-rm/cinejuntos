@@ -3,8 +3,9 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import * as tmdb from '../lib/tmdb'
 import { api, ensureTitle } from '../lib/api'
 import { useApp, useAsync } from '../lib/store'
+import { usePaged } from '../lib/paged'
 import { STATUS, STATUS_ORDER, fmtMinutes, seasonEnd, seasonsDone } from '../lib/stats'
-import { Avatar, Modal, Score, Spinner, StatusPill } from '../components/ui'
+import { Avatar, Modal, More, Score, Spinner, StatusPill } from '../components/ui'
 import Icon from '../components/Icon'
 import Segmented from '../components/Segmented'
 import { FadeImg, Ticker, haptic } from '../lib/motion'
@@ -17,7 +18,7 @@ export default function Title() {
   const nav = useNavigate()
   const { user, group, members, memberIds, memberById, notify } = useApp()
   const info = useAsync(() => tmdb.details(type, tmdbId), [type, tmdbId])
-  const recs = useAsync(() => tmdb.recommendations(type, tmdbId), [type, tmdbId])
+  const recs = usePaged(`seed:${type}:${tmdbId}`, (p) => tmdb.recommendations(type, tmdbId, p))
   const groupEntries = useAsync(() => api.getTitleEntries(memberIds, type, tmdbId), [type, tmdbId, memberIds.join()])
   const sessions = useAsync(
     () => api.getSessions(memberIds).then((s) => s.filter((x) => x.media_type === type && x.tmdb_id === tmdbId)),
@@ -36,11 +37,6 @@ export default function Title() {
   useEffect(() => {
     setDraft(mine ? { ...mine } : null)
   }, [mine?.updated_at, mine?.status, mine?.episodes_watched]) // eslint-disable-line
-
-  // Chaves: no Chrome novo scrollTo devolve uma Promise, e o React trataria isso como função de limpeza
-  useEffect(() => {
-    window.scrollTo(0, 0)
-  }, [type, tmdbId])
 
   const d = info.data
   if (info.error) return <p className="page err">Erro ao carregar: {info.error.message}</p>
@@ -251,10 +247,11 @@ export default function Title() {
         {currentTab === 'semelhantes' && (
           <div className="similar-grid">
             {recs.loading && Array.from({ length: 6 }, (_, i) => <div key={i} className="similar skeleton" />)}
-            {!recs.loading && !recs.data?.length && <p className="muted">Sem sugestões para este título.</p>}
-            {(recs.data || []).slice(0, 12).map((r) => <SimilarCard key={`${r.media_type}${r.tmdb_id}`} item={r} />)}
+            {!recs.loading && !recs.error && !recs.items.length && <p className="muted">Sem sugestões para este título.</p>}
+            {recs.items.map((r) => <SimilarCard key={`${r.media_type}${r.tmdb_id}`} item={r} />)}
           </div>
         )}
+        {currentTab === 'semelhantes' && <More list={recs} />}
 
         {currentTab === 'sessoes' && (
           <>

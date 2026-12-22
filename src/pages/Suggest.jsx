@@ -2,8 +2,9 @@ import { useEffect, useState } from 'react'
 import * as tmdb from '../lib/tmdb'
 import { api, ensureTitle } from '../lib/api'
 import { useApp, useAsync } from '../lib/store'
+import { useKept, usePaged } from '../lib/paged'
 import { groupInsights, topGenres } from '../lib/stats'
-import { Grid, Poster, Spinner } from '../components/ui'
+import { Grid, More, Poster, Spinner } from '../components/ui'
 import Icon from '../components/Icon'
 import Segmented from '../components/Segmented'
 import { haptic } from '../lib/motion'
@@ -19,19 +20,33 @@ function AddButton({ onAdd }) {
   )
 }
 
+// Grade que carrega mais ao rolar e avisa quando não sobrou nada
+function Results({ list, items, loading, render }) {
+  return (
+    <>
+      <Grid items={items} loading={loading} render={render} list={list} />
+      {!loading && !items.length && !list.more && !list.error && <p className="muted">Nenhum título novo por aqui.</p>}
+    </>
+  )
+}
+
 export default function Suggest() {
   const { group, members, memberIds, notify } = useApp()
-  const [mode, setMode] = useState('grupo')
-  const [type, setType] = useState('movie')
+  const [mode, setMode] = useKept('sug-mode', 'grupo')
+  const [type, setType] = useKept('sug-type', 'movie')
   const entries = useAsync(() => api.getEntries(memberIds), [memberIds.join()])
   const genreList = useAsync(() => tmdb.genres(type), [type])
-  const [picked, setPicked] = useState([])
-  const [seed, setSeed] = useState(null)
+  const [picked, setPicked] = useKept('sug-genres', [])
+  const [seed, setSeed] = useKept('sug-seed', null)
   const [q, setQ] = useState('')
-  const found = useAsync(() => (q.trim().length > 1 ? tmdb.search(q.trim()) : []), [q])
+  const [term, setTerm] = useState('')
   useEffect(() => {
-    setPicked([])
-  }, [type])
+    const t = setTimeout(() => setTerm(q.trim()), 300)
+    return () => clearTimeout(t)
+  }, [q])
+  const found = usePaged(term.length > 1 ? `search:all:${term}` : null, (p) => tmdb.search(term, 'all', p))
+  // Os gêneros de filmes e de séries são diferentes
+  const changeType = (t) => { if (t !== type) setPicked([]); setType(t) }
 
   const seen = new Set((entries.data || []).filter((e) => e.status !== 'quero_ver').map((e) => `${e.media_type}:${e.tmdb_id}`))
   const fresh = (list) => (list || []).filter((r) => !seen.has(`${r.media_type}:${r.tmdb_id}`))
@@ -39,25 +54,22 @@ export default function Suggest() {
   // Pro grupo: gêneros mais assistidos em comum + títulos com nota alta
   const insights = entries.data && groupInsights(members, entries.data)
   const favGenres = insights ? (insights.common.length ? insights.common : topGenres(insights.groupProfile, 3).map(([g]) => g)) : []
-  const groupRecs = useAsync(async () => {
-    if (!entries.data || !genreList.data) return []
-    const ids = favGenres.map((n) => genreList.data.find((g) => g.name === n)?.id).filter(Boolean).slice(0, 2)
-    const loved = entries.data.filter((e) => e.score >= 8 && e.media_type === type).slice(0, 3)
+  const ready = entries.data && genreList.data
+  const favIds = ready ? favGenres.map((n) => genreList.data.find((g) => g.name === n)?.id).filter(Boolean).slice(0, 2) : []
+  const loved = ready ? entries.data.filter((e) => e.score >= 8 && e.media_type === type).slice(0, 3).map((e) => e.tmdb_id) : []
+  const groupRecs = usePaged(ready ? `group:${type}:${favIds}:${loved}` : null, async (p) => {
     const lists = await Promise.all([
-      ids.length ? tmdb.discover(type, ids) : tmdb.topRated(type),
-      ...loved.map((e) => tmdb.recommendations(e.media_type, e.tmdb_id)),
+      favIds.length ? tmdb.byGenres(type, favIds, p) : tmdb.topRated(type, p),
+      // Depois de algumas páginas as recomendações por título perdem a relação: segue só pelos gêneros
+      ...(p <= 5 ? loved.map((id) => tmdb.recommendations(type, id, p)) : []),
     ])
-    // Intercala as fontes e remove repetidos
-    const out = [], keys = new Set()
-    for (let i = 0; i < 20; i++) for (const l of lists) {
-      const r = l[i]
-      if (r && !keys.has(r.tmdb_id)) { keys.add(r.tmdb_id); out.push(r) }
-    }
-    return out
-  }, [entries.data, genreList.data, type, favGenres.join()])
+    // Intercala as fontes (os repetidos saem no usePaged)
+    const items = Array.from({ length: 20 }, (_, i) => lists.map((l) => l.items[i])).flat().filter(Boolean)
+    return { items, more: lists.some((l) => l.more) }
+  })
 
-  const byGenre = useAsync(() => (picked.length ? tmdb.discover(type, picked) : []), [type, picked.join()])
-  const bySeed = useAsync(() => (seed ? tmdb.recommendations(seed.media_type, seed.tmdb_id) : []), [seed?.media_type, seed?.tmdb_id])
+  const byGenre = usePaged(picked.length ? `genre:${type}:${picked}` : null, (p) => tmdb.byGenres(type, picked, p))
+  const bySeed = usePaged(seed ? `seed:${seed.media_type}:${seed.tmdb_id}` : null, (p) => tmdb.recommendations(seed.media_type, seed.tmdb_id, p))
 
   const watchlist = useAsync(() => (group ? api.getWatchlist(group.id) : []), [group?.id])
   const [roulette, setRoulette] = useState(null)
@@ -110,7 +122,7 @@ export default function Suggest() {
         ))}
       </div>
       {mode !== 'titulo' && mode !== 'roleta' && (
-        <Segmented className="toggle" label="Tipo" value={type} onChange={setType} options={[['movie', 'Filmes'], ['tv', 'Séries']]} />
+        <Segmented className="toggle" label="Tipo" value={type} onChange={changeType} options={[['movie', 'Filmes'], ['tv', 'Séries']]} />
       )}
 
       {mode === 'grupo' && (
@@ -120,7 +132,7 @@ export default function Suggest() {
               ? <>Baseado no que {members.length > 1 ? 'vocês' : 'você'} mais {members.length > 1 ? 'assistem' : 'assiste'}: <strong>{favGenres.join(', ')}</strong>, e nos títulos com nota 8+. Já vistos ficam de fora.</>
               : 'Marque e avalie alguns títulos para as sugestões ficarem com a cara de vocês. Por enquanto: os mais bem avaliados.'}
           </p>
-          <Grid items={fresh(groupRecs.data)} loading={groupRecs.loading || entries.loading} render={card} />
+          <Results list={groupRecs} items={fresh(groupRecs.items)} loading={groupRecs.loading || entries.loading || genreList.loading} render={card} />
         </>
       )}
 
@@ -130,13 +142,15 @@ export default function Suggest() {
             <>
               <div className="search-box"><Icon name="search" size={20} /><input placeholder="Um filme ou série que vocês amaram…" value={q} onChange={(e) => setQ(e.target.value)} autoFocus /></div>
               <div className="pick-list">
-                {(found.data || []).slice(0, 8).map((r) => (
+                {found.items.map((r) => (
                   <button key={`${r.media_type}${r.tmdb_id}`} className="pick" onClick={() => setSeed(r)}>
                     {r.poster_path ? <img src={tmdb.img(r.poster_path, 'w92')} alt="" /> : <div className="noimg sm" />}
                     <span>{r.title} <span className="muted">({r.year || '—'}) · {r.media_type === 'movie' ? 'Filme' : 'Série'}</span></span>
                   </button>
                 ))}
               </div>
+              {term.length > 1 && !found.loading && !found.more && !found.items.length && <p className="muted">Nada encontrado.</p>}
+              {term.length > 1 && <More list={found} />}
               {(entries.data || []).filter((e) => e.score >= 8).length > 0 && !q && (
                 <>
                   <h3 className="label">Ou a partir dos favoritos do grupo</h3>
@@ -156,7 +170,7 @@ export default function Suggest() {
                 <span>Parecidos com <strong>{seed.title}</strong></span>
                 <button className="btn small gray" onClick={() => { setSeed(null); setQ('') }}>Trocar</button>
               </div>
-              <Grid items={fresh(bySeed.data)} loading={bySeed.loading} render={card} />
+              <Results list={bySeed} items={fresh(bySeed.items)} loading={bySeed.loading} render={card} />
             </>
           )}
         </>
@@ -172,7 +186,7 @@ export default function Suggest() {
               </button>
             ))}
           </div>
-          {picked.length === 0 ? <p className="muted">Escolha um ou mais temas (combina todos).</p> : <Grid items={fresh(byGenre.data)} loading={byGenre.loading} render={card} />}
+          {picked.length === 0 ? <p className="muted">Escolha um ou mais temas (combina todos).</p> : <Results list={byGenre} items={fresh(byGenre.items)} loading={byGenre.loading} render={card} />}
         </>
       )}
 

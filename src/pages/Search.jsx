@@ -1,14 +1,14 @@
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import * as tmdb from '../lib/tmdb'
-import { useAsync } from '../lib/store'
+import { useKept, usePaged } from '../lib/paged'
 import { Grid } from '../components/ui'
 import Icon from '../components/Icon'
 
 export default function Search() {
   const [params, setParams] = useSearchParams()
   const [q, setQ] = useState(params.get('q') || '')
-  const [type, setType] = useState('all')
+  const [type, setType] = useKept('search-type', 'all')
   const [debounced, setDebounced] = useState(q)
   useEffect(() => {
     const t = setTimeout(() => {
@@ -18,8 +18,7 @@ export default function Search() {
     return () => clearTimeout(t)
   }, [q, setParams])
 
-  const res = useAsync(() => (debounced ? tmdb.search(debounced) : tmdb.trending()), [debounced])
-  const items = (res.data || []).filter((r) => type === 'all' || r.media_type === type)
+  const res = usePaged(`search:${type}:${debounced}`, (p) => (debounced ? tmdb.search(debounced, type, p) : tmdb.trending(type, p)))
 
   return (
     <div className="page">
@@ -35,8 +34,8 @@ export default function Search() {
       </div>
       <h2 className="section-title">{debounced ? `Resultados para “${debounced}”` : 'Em alta'}</h2>
       {res.error && <p className="err">{res.error.message}</p>}
-      {!res.loading && !items.length && <p className="muted">Nada encontrado.</p>}
-      <Grid items={items} loading={res.loading} />
+      {!res.loading && !res.error && !res.more && !res.items.length && <p className="muted">Nada encontrado.</p>}
+      <Grid items={res.items} loading={res.loading} list={res} />
     </div>
   )
 }

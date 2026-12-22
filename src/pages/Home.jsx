@@ -3,14 +3,35 @@ import * as tmdb from '../lib/tmdb'
 import { api } from '../lib/api'
 import { useApp, useAsync } from '../lib/store'
 import { fmtMinutes, timeStats } from '../lib/stats'
-import { Avatar, Row } from '../components/ui'
+import { Avatar, Row, TmdbRow } from '../components/ui'
 import Icon from '../components/Icon'
+
+const genre = (type, id) => (p) => tmdb.byGenres(type, [id], p)
+// Fileiras fixas do Início, na ordem em que aparecem: [id, título, carregar página]
+const SHELVES = [
+  ['movie-popular', 'Filmes populares', (p) => tmdb.popular('movie', p)],
+  ['tv-popular', 'Séries populares', (p) => tmdb.popular('tv', p)],
+  ['br', 'Cinema brasileiro', (p) => tmdb.discover('movie', { with_origin_country: 'BR', 'vote_count.gte': '50' }, p)],
+  ['movie-comedy', 'Comédias', genre('movie', 35)],
+  ['movie-top', 'Filmes mais bem avaliados', (p) => tmdb.topRated('movie', p)],
+  ['movie-action', 'Ação', genre('movie', 28)],
+  ['tv-crime', 'Séries policiais', genre('tv', 80)],
+  ['movie-romance', 'Romances', genre('movie', 10749)],
+  ['movie-horror', 'Terror', genre('movie', 27)],
+  ['tv-kr', 'Doramas', (p) => tmdb.discover('tv', { with_origin_country: 'KR', with_genres: '18', 'vote_count.gte': '50' }, p)],
+  ['tv-top', 'Séries mais bem avaliadas', (p) => tmdb.topRated('tv', p)],
+  ['movie-thriller', 'Suspense', genre('movie', 53)],
+  ['movie-scifi', 'Ficção científica', genre('movie', 878)],
+  ['tv-comedy', 'Séries de comédia', genre('tv', 35)],
+  ['tv-anime', 'Animes', (p) => tmdb.discover('tv', { with_origin_country: 'JP', with_genres: '16' }, p)],
+  ['movie-family', 'Para a família', genre('movie', 10751)],
+  ['tv-fantasy', 'Séries de fantasia e ficção científica', genre('tv', 10765)],
+  ['movie-doc', 'Documentários', genre('movie', 99)],
+]
 
 export default function Home() {
   const { user, group, members, memberIds } = useApp()
   const trending = useAsync(() => tmdb.trending(), [])
-  const movies = useAsync(() => tmdb.popular('movie'), [])
-  const shows = useAsync(() => tmdb.popular('tv'), [])
   const watchlist = useAsync(() => (group ? api.getWatchlist(group.id) : []), [group?.id])
   const entries = useAsync(() => api.getEntries(memberIds), [memberIds.join()])
   const sessions = useAsync(() => api.getSessions(memberIds), [memberIds.join()])
@@ -18,14 +39,18 @@ export default function Home() {
   const mine = (entries.data || []).filter((e) => e.user_id === user.id)
   const watching = mine.filter((e) => e.status === 'assistindo')
   const seenKeys = new Set((entries.data || []).filter((e) => e.status !== 'quero_ver').map((e) => `${e.media_type}:${e.tmdb_id}`))
-  // Base de recomendação: o título com melhor nota do grupo
-  const seed = [...(entries.data || [])].filter((e) => e.score >= 7).sort((a, b) => b.score - a.score)[0]
-  const recs = useAsync(
-    () => (seed ? tmdb.recommendations(seed.media_type, seed.tmdb_id) : []),
-    [seed?.media_type, seed?.tmdb_id],
+  // Base de recomendação: os títulos com melhor nota do grupo
+  const seeds = [...new Map(
+    (entries.data || []).filter((e) => e.score >= 7).sort((a, b) => b.score - a.score).map((e) => [`${e.media_type}:${e.tmdb_id}`, e]),
+  ).values()].slice(0, 3)
+  const seen = (r) => seenKeys.has(`${r.media_type}:${r.tmdb_id}`)
+  const because = (e) => e && (
+    <TmdbRow key={`rec-${e.media_type}-${e.tmdb_id}`} id={`rec-${e.media_type}-${e.tmdb_id}`} title={`Porque vocês curtiram ${e.titles?.title}`}
+      load={(p) => tmdb.recommendations(e.media_type, e.tmdb_id, p)} hide={seen} />
   )
+  const shelf = ([id, title, load]) => <TmdbRow key={id} id={id} title={title} load={load} />
 
-  const heroPool = watchlist.data?.length ? watchlist.data.map((w) => ({ ...w, ...w.titles })) : trending.data || []
+  const heroPool = watchlist.data?.length ? watchlist.data.map((w) => ({ ...w, ...w.titles })) : trending.data?.items || []
   const hero = heroPool[new Date().getDate() % Math.max(heroPool.length, 1)]
   const t = sessions.data && timeStats(members, sessions.data)
 
@@ -62,10 +87,13 @@ export default function Home() {
         <Row title="Continuar assistindo" items={watching} />
         <Row title={group ? `Lista de ${group.name}` : 'Lista do grupo'} items={watchlist.data} loading={watchlist.loading}
           empty="Nada por aqui ainda. Abra um filme e toque em “+ Lista do grupo”." />
-        {seed && <Row title={`Porque vocês curtiram ${seed.titles?.title}`} items={recs.data?.filter((r) => !seenKeys.has(`${r.media_type}:${r.tmdb_id}`))} loading={recs.loading} />}
-        <Row title="Em alta na semana" items={trending.data} loading={trending.loading} wide />
-        <Row title="Filmes populares" items={movies.data} loading={movies.loading} />
-        <Row title="Séries populares" items={shows.data} loading={shows.loading} />
+        {because(seeds[0])}
+        <TmdbRow id="trending" title="Em alta na semana" load={(p) => tmdb.trending('all', p)} wide />
+        {SHELVES.slice(0, 5).map(shelf)}
+        {because(seeds[1])}
+        {SHELVES.slice(5, 11).map(shelf)}
+        {because(seeds[2])}
+        {SHELVES.slice(11).map(shelf)}
         {trending.error && <p className="err pad">Não deu pra falar com o TMDB: {trending.error.message}. Confira a VITE_TMDB_TOKEN.</p>}
       </div>
     </div>

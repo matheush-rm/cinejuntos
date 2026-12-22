@@ -39,22 +39,22 @@ export function normalize(item, type) {
 const list = (data, type) =>
   (data.results || []).filter((r) => (r.media_type || type) !== 'person').map((r) => normalize(r, type))
 
-export const trending = () => get('/trending/all/week').then((d) => list(d))
-export const popular = (type) => get(`/${type}/popular`).then((d) => list(d, type))
-export const topRated = (type) => get(`/${type}/top_rated`).then((d) => list(d, type))
-export const search = (query) => get('/search/multi', { query, include_adult: 'false' }).then((d) => list(d))
-export const recommendations = (type, id) =>
-  get(`/${type}/${id}/recommendations`).then(async (d) => {
-    const r = list(d, type)
-    return r.length ? r : list(await get(`/${type}/${id}/similar`), type)
-  })
-export const discover = (type, genreIds, page = 1) =>
-  get(`/discover/${type}`, {
-    with_genres: genreIds.join(','),
-    sort_by: 'popularity.desc',
-    'vote_count.gte': '150',
-    page: String(page),
-  }).then((d) => list(d, type))
+// Listas em páginas de 20 títulos (o TMDB aceita até a página 500)
+const paged = (data, type) => ({ items: list(data, type), more: data.page < Math.min(data.total_pages, 500) })
+
+export const trending = (type = 'all', page = 1) => get(`/trending/${type}/week`, { page }).then((d) => paged(d, type))
+export const popular = (type, page = 1) => get(`/${type}/popular`, { page }).then((d) => paged(d, type))
+export const topRated = (type, page = 1) => get(`/${type}/top_rated`, { page }).then((d) => paged(d, type))
+export const search = (query, type = 'all', page = 1) =>
+  get(`/search/${type === 'all' ? 'multi' : type}`, { query, include_adult: 'false', page }).then((d) => paged(d, type))
+export const recommendations = async (type, id, page = 1) => {
+  const first = await get(`/${type}/${id}/recommendations`, { page: 1 })
+  const path = first.results?.length ? 'recommendations' : 'similar'
+  return paged(await get(`/${type}/${id}/${path}`, { page }), type)
+}
+export const discover = (type, filters, page = 1) =>
+  get(`/discover/${type}`, { sort_by: 'popularity.desc', 'vote_count.gte': '150', ...filters, page }).then((d) => paged(d, type))
+export const byGenres = (type, genreIds, page = 1) => discover(type, { with_genres: genreIds.join(',') }, page)
 
 export const genres = (type) => get(`/genre/${type}/list`).then((d) => d.genres)
 

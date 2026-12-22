@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-route
 import ErrorBoundary from './components/ErrorBoundary'
 import { api } from './lib/api'
 import { AppProvider, useApp } from './lib/store'
+import { useScrollMemory } from './lib/scroll'
 import { hasTmdb } from './lib/tmdb'
 import { Nav, Spinner } from './components/ui'
 import Login from './pages/Login'
@@ -33,6 +34,7 @@ function Shell() {
   const { user, profile } = useApp()
   const location = useLocation()
   useGlobalErrorLog()
+  useScrollMemory()
   if (user === undefined || (user && !profile)) return <div className="boot"><span className="logo big">CINE<span>JUNTOS</span></span><Spinner /></div>
   if (!user) return <Login />
   return (
